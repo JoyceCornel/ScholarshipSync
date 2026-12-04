@@ -40,9 +40,22 @@ Set `NODE_ENV=production` behind HTTPS (enables Secure cookies and hides the dev
 - Audit log (Admin > Audit log): hash-chained entries stored in the database and appended to `data/audit.log`. A banner shows whether the chain is intact.
 - Security: salted scrypt passwords, constant-time check, HttpOnly cookies, saved sessions (hashed), role checks, rate limits, security headers, file type checked by signature.
  
+## Integrations (what is connected to what)
+| Integration | Type | Where |
+|---|---|---|
+| SQLite database (`node:sqlite`) | Database | `db.js` -> `data/scholarship.db` |
+| SMTP e-mail (nodemailer, e.g. Gmail) | External service | `mailer.js`: reset codes and decision e-mails |
+| Google Maps embed | External API | Scholarship details (area) and Apply page (school preview) |
+| Google Calendar link + `.ics` file | External service | Scholarship details: deadline reminder |
+| Chart.js | Library | Analytics, Equity pages (served from `node_modules`) |
+
+The Content-Security-Policy in `server.js` only allows `https://www.google.com` frames, so the maps work and nothing else loads from outside.
+Maps and Google Calendar need an internet connection; the rest of the system works offline.
+
 ## E-mail (optional)
 Without setup, e-mails (password reset code, application decision) are printed in the server console, and the reset code is shown on screen in development mode.
-For real e-mail, set these before `npm start` (example for Gmail with an "app password"):
+Easiest way: copy `.env.example` to `.env`, fill it in, and run `npm start` (the `.env` file is loaded automatically).
+Or set these before `npm start` (example for Gmail with an "app password"):
 ```
 set SMTP_HOST=smtp.gmail.com
 set SMTP_PORT=587

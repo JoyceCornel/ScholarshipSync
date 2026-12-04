@@ -1,42 +1,43 @@
-// utils.js - small helpers used by several files
+const test = require('node:test');
+const assert = require('node:assert');
+const { fail, needText, needNumber, deadlineInfo, csvCell, round1 } = require('../utils');
 
-// Throw an error with an HTTP status. The error handler in server.js sends it as JSON.
-function fail(message, status = 400) {
-  const error = new Error(message);
-  error.status = status;
-  throw error;
-}
+test('fail throws an error that carries an HTTP status', () => {
+  assert.throws(() => fail('Nope', 404), (e) => e.message === 'Nope' && e.status === 404);
+  assert.throws(() => fail('Default'), (e) => e.status === 400);
+});
 
-function needText(value, label, min, max) {
-  const text = typeof value === 'string' ? value.trim() : '';
-  if (text.length < min) fail(label + ' is required.');
-  if (text.length > max) fail(label + ' is too long.');
-  return text;
-}
+test('needText trims and checks the length', () => {
+  assert.strictEqual(needText('  hello  ', 'Name', 2, 10), 'hello');
+  assert.throws(() => needText('a', 'Name', 2, 10), /required/);
+  assert.throws(() => needText(123, 'Name', 1, 10), /required/); // not a string
+  assert.throws(() => needText('x'.repeat(11), 'Name', 1, 10), /too long/);
+});
 
-function needNumber(value, label) {
-  const number = Number(value);
-  if (value === '' || value === null || value === undefined || !Number.isFinite(number)) {
-    fail(label + ' must be a number.');
+test('needNumber accepts numbers and numeric text, and rejects the rest', () => {
+  assert.strictEqual(needNumber('12.5', 'GWA'), 12.5);
+  assert.strictEqual(needNumber(0, 'Income'), 0);
+  for (const bad of ['', null, undefined, 'abc', NaN, Infinity]) {
+    assert.throws(() => needNumber(bad, 'Value'), /must be a number/);
   }
-  return number;
-}
+});
 
-// A scholarship closes early if flagged by an admin, or at the end of its deadline day.
-function deadlineInfo(scholarship) {
-  if (scholarship && scholarship.closedEarly) return { closed: true, daysLeft: 0 };
-  const endOfDay = new Date(scholarship.deadline + 'T23:59:59');
-  const msLeft = endOfDay - new Date();
-  return { closed: msLeft < 0, daysLeft: Math.max(0, Math.ceil(msLeft / 86400000)) };
-}
+test('deadlineInfo: open until the end of the deadline day, or closed early', () => {
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  assert.strictEqual(deadlineInfo({ deadline: day(0) }).closed, false); // today is still open
+  assert.strictEqual(deadlineInfo({ deadline: day(-2) }).closed, true);
+  assert.ok(deadlineInfo({ deadline: day(10) }).daysLeft >= 10);
+  assert.deepStrictEqual(deadlineInfo({ deadline: day(10), closedEarly: true }), { closed: true, daysLeft: 0 });
+});
 
-// Quote a CSV cell. A leading = + - @ is neutralised so Excel cannot run it as a formula.
-function csvCell(value) {
-  let text = String(value ?? '');
-  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
-  return '"' + text.replace(/"/g, '""') + '"';
-}
+test('csvCell quotes cells and neutralises spreadsheet formulas', () => {
+  assert.strictEqual(csvCell('plain'), '"plain"');
+  assert.strictEqual(csvCell('say "hi"'), '"say ""hi"""');
+  assert.strictEqual(csvCell(null), '""');
+  for (const bad of ['=SUM(1+1)', '+1', '-1', '@cmd']) assert.strictEqual(csvCell(bad), `"'${bad}"`);
+});
 
-const round1 = (n) => Math.round(n * 10) / 10;
-
-module.exports = { fail, needText, needNumber, deadlineInfo, csvCell, round1 };
+test('round1 rounds to one decimal place', () => {
+  assert.strictEqual(round1(1.26), 1.3);
+  assert.strictEqual(round1(2), 2);
+});

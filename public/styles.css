@@ -163,7 +163,15 @@ select.input.empty { color: var(--muted); }
 .filters > * + * { border-left: 1px solid var(--line); border-radius: 0; }
 .explore { display: grid; grid-template-columns: 357px 1fr; gap: 22px; align-items: start; }
 .explore-label { color: #fff; margin-bottom: 18px; }
-.sch-list { display: flex; flex-direction: column; gap: 18px; }
+.map-frame { width: 100%; height: 220px; border: 0; border-radius: 12px; background: #e8eef5; display: block; }
+.map-box .map-frame { height: 180px; margin-top: 10px; }
+.cal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.cal-row .btn { min-height: 34px; padding: 0 14px; text-decoration: none; display: inline-flex; align-items: center; }
+.sch-list { display: flex; flex-direction: column; gap: 18px; max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 4px 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .45) transparent; }
+.sch-list::-webkit-scrollbar { width: 8px; }
+.sch-list::-webkit-scrollbar-track { background: rgba(255, 255, 255, .08); border-radius: 8px; }
+.sch-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .45); border-radius: 8px; }
+.sch-list::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .7); }
 .sch {
   display: block; width: 100%; text-align: left; color: #fff; padding: 16px 18px 12px;
   background: rgba(30, 55, 100, .42); border: 1px solid rgba(255, 255, 255, .3); border-radius: var(--radius); transition: transform .15s, background .15s;

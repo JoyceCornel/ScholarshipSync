@@ -310,6 +310,34 @@ function criteriaShares(s) {
   }));
 }
 
+/* ---------- External services: Google Maps embed + Google Calendar / .ics reminders ---------- */
+function mapFrame(query, title) {
+  return `<iframe class="map-frame" title="${esc(title)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed"></iframe>`;
+}
+function compactDate(iso, plusDays = 0) {           // 2026-12-27 -> 20261227 (all-day events end the next day)
+  const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + plusDays);
+  return d.toISOString().slice(0, 10).replace(/-/g, '');
+}
+function googleCalendarUrl(s) {
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+    + '&text=' + encodeURIComponent('Deadline: ' + s.name)
+    + '&dates=' + compactDate(s.deadline) + '/' + compactDate(s.deadline, 1)
+    + '&details=' + encodeURIComponent('Submit your application for ' + s.name + ' (' + s.sponsor + ') in Scholarship Sync.');
+}
+function downloadIcs(s) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Scholarship Sync//EN', 'BEGIN:VEVENT',
+    'UID:' + s.id + '@scholarship-sync', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+    'DTSTART;VALUE=DATE:' + compactDate(s.deadline), 'DTEND;VALUE=DATE:' + compactDate(s.deadline, 1),
+    'SUMMARY:Deadline: ' + s.name.replace(/[,;\n]/g, ' '), 'BEGIN:VALARM', 'TRIGGER:-P3D', 'ACTION:DISPLAY',
+    'DESCRIPTION:Scholarship deadline in 3 days', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+  link.download = s.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-deadline.ics';
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 function renderScholarshipDetail() {
   const s = state.scholarships.find(item => item.id === state.selectedId);
   if (!s) {
@@ -339,10 +367,14 @@ function renderScholarshipDetail() {
     </dl>
     ${!s.closed && !elig.ok ? `<p class="banner bad" style="margin:0 0 16px">${esc(elig.reason)}</p>` : ''}
     <p>${esc(s.description || 'No description provided.')}</p><br>
+    ${s.location !== 'Nationwide' ? `<h3>Area covered</h3>${mapFrame(s.location + ', Philippines', 'Map of ' + s.location)}<br>` : ''}
     <h3>Requirements</h3>
     <ul class="bullets">${s.docs.map(k => `<li>${esc(docName(k))}</li>`).join('')}${priorityNotes}<li>Essay: why you need this scholarship</li></ul><br>
     <h3>How applications are scored</h3>${scoring}
     <p class="note">Points tied to a document only count after an admin verifies that document.</p>
+    ${s.closed ? '' : `<div class="cal-row"><span class="muted small">Remind me of the deadline:</span>
+      <a class="btn btn-outline" href="${esc(googleCalendarUrl(s))}" target="_blank" rel="noopener">Google Calendar</a>
+      <button type="button" class="btn btn-outline" data-action="download-ics">Download .ics</button></div>`}
     <div class="detail-cta">
       <p class="muted small">${s.closed ? (s.closedEarly ? 'This scholarship was closed early by the office.' : 'This scholarship is closed.') : esc(whenText(s)) + ' before the deadline.'}</p>
       <button type="button" class="btn btn-primary" data-action="apply-this" ${s.closed ? 'disabled' : ''}>Apply now</button>
@@ -415,6 +447,7 @@ async function loadApplyPage() {
   }
   $$('select', applyForm).forEach(sel => sel.classList.toggle('empty', !sel.value));
   refreshApplyPage();
+  updateSchoolMap();
 }
 
 function resetApplicationInputs() {
@@ -519,7 +552,18 @@ function updateProgress() {
   $('#submit-app').disabled = missing.length > 0 || block !== '';
 }
 
+// Show the student's school on a map so they can double-check the name (Google Maps)
+let schoolMapTimer, schoolMapQuery = '';
+function updateSchoolMap() {
+  const name = applyForm.school.value.trim();
+  const box = $('#a-map');
+  if (name.length < 4) { schoolMapQuery = ''; box.innerHTML = '<p class="muted small">Type your school name to see it on the map.</p>'; return; }
+  if (name === schoolMapQuery) return;
+  schoolMapQuery = name;
+  box.innerHTML = mapFrame(name + ', Philippines', 'Map of ' + name);
+}
 applyForm.addEventListener('input', (e) => {
+  if (e.target.name === 'school') { clearTimeout(schoolMapTimer); schoolMapTimer = setTimeout(updateSchoolMap, 700); }
   if (e.target.type === 'checkbox') refreshApplyPage(); // priority boxes change the needed documents
   else updateProgress();
 });
@@ -1186,6 +1230,7 @@ document.addEventListener('click', async (e) => {
     location.hash = '#apply';
   }
   else if (action === 'back-scholarships') { location.hash = '#scholarships'; }
+  else if (action === 'download-ics') { const s = state.scholarships.find(x => x.id === state.selectedId); if (s) downloadIcs(s); }
   else if (action === 'sample-code') { $('#t-code').value = 'SCH-2026-0001'; checkCode('SCH-2026-0001'); }
   else if (action === 'track-code') { $('#t-code').value = button.dataset.code; checkCode(button.dataset.code); }
   else if (action === 'track-now') {
