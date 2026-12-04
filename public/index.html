@@ -173,11 +173,11 @@
           <h2 class="section-title"><span class="num">01</span> Student information</h2>
           <div class="grid-2">
             <div class="field"><label for="a-name">Full name</label><input class="input" id="a-name" name="name" placeholder="Enter your full name"></div>
-            <div class="field"><label for="a-email">Email</label><input class="input" id="a-email" name="email" type="email" placeholder="you@example.com"></div>
+            <div class="field"><label for="a-email">Email (from account)</label><input class="input" id="a-email" name="email" type="email" readonly></div>
             <div class="field"><label for="a-school">School</label><input class="input" id="a-school" name="school" placeholder="Enter your school"></div>
             <div class="field"><label for="a-schoolType">School type</label><select class="input" id="a-schoolType" name="schoolType" data-options="schoolTypes" data-placeholder="Select school type"></select></div>
-            <div class="field"><label for="a-course">Course</label><select class="input" id="a-course" name="course" data-options="courses" data-placeholder="Select course"></select></div>
-            <div class="field"><label for="a-year">Year level</label><select class="input" id="a-year" name="year" data-options="years" data-placeholder="Select year level"></select></div>
+            <div class="field"><label for="a-course">Course (from account)</label><select class="input" id="a-course" name="course" data-options="courses" data-placeholder="Select course" disabled></select></div>
+            <div class="field"><label for="a-year">Year level (from account)</label><select class="input" id="a-year" name="year" data-options="years" data-placeholder="Select year level" disabled></select></div>
             <div class="field"><label for="a-gwa">GWA (1.00 highest)</label><input class="input" id="a-gwa" name="gwa" type="number" min="1" max="5" step="0.01" placeholder="Enter your general average"></div>
             <div class="field"><label for="a-income">Household monthly income</label><input class="input" id="a-income" name="income" type="number" min="0" step="1" placeholder="Enter household income"></div>
             <div class="field"><label for="a-size">Household size</label><input class="input" id="a-size" name="size" type="number" min="1" max="30" step="1" placeholder="Number of people at home"></div>
@@ -234,7 +234,7 @@
         <div id="my-apps-list" class="my-apps-list"><p class="muted small">Loading your applications...</p></div>
         <hr class="divider" style="margin-top:24px">
         <h4>Where can I find my code?</h4>
-        <p class="muted small">Use the application code provided when you submitted your application. To try the demo, enter <button type="button" class="link-btn" data-action="sample-code">SCH-2026-0001</button>.</p>
+        <p class="muted small">Your reference code is shown right after submitting an application and listed under <strong>My submitted applications</strong> above.</p>
       </section>
       <section class="card progress" id="track-result" aria-live="polite"></section>
     </div>
@@ -258,7 +258,7 @@
             <option value="">All status</option><option>Submitted</option><option>Under review</option><option>Approved</option><option>Declined</option>
           </select>
           <button type="button" class="btn btn-outline" id="d-export-csv">Export CSV</button>
-          <button type="button" class="btn btn-outline" data-action="reload">Reload page</button>
+          <button type="button" class="btn btn-outline" data-action="reload">Refresh</button>
         </div>
       </div>
       <div class="table-scroll">

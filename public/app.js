@@ -385,11 +385,13 @@ function renderScholarshipList() {
     return;
   }
   $('#sch-list').innerHTML = list.map(s => {
+    const isFull = s.slots != null && s.slotsLeft <= 0;
     let label = '<span class="pill pill-green">Open</span>';
     if (s.closed) label = `<span class="pill pill-gray">${s.closedEarly ? 'Closed early' : 'Closed'}</span>`;
+    else if (isFull) label = '<span class="pill pill-gray">Full</span>';
     else if (s.daysLeft <= 30) label = '<span class="pill pill-amber">Closing soon</span>';
     const elig = eligibilityCheck(s);
-    const eligTag = !s.closed && !elig.ok ? ' <span class="pill pill-red">Not eligible</span>' : '';
+    const eligTag = !s.closed && !isFull && !elig.ok ? ' <span class="pill pill-red">Not eligible</span>' : '';
     return `<button type="button" class="sch" data-id="${esc(s.id)}" aria-pressed="${s.id === state.selectedId}">
       ${label}${eligTag}
       <h3>${esc(s.name)}</h3>
@@ -420,10 +422,21 @@ function renderScholarshipDetail() {
   const scoring = criteriaShares(s).map(c =>
     `<div class="score-row"><span>${esc(c.label)}</span><div class="bar"><i class="blue" style="width:${c.percent}%"></i></div><b>${c.percent}%</b></div>`).join('');
   const elig = eligibilityCheck(s);
+  const isFull = s.slots != null && s.slotsLeft <= 0;
+  const canApply = !s.closed && !isFull && elig.ok;
   const slotsText = s.slots == null ? 'Unlimited' : `${s.slotsLeft} of ${s.slots} left`;
   const statusPill = s.closed
     ? `<span class="pill pill-gray">${s.closedEarly ? 'Closed early' : 'Closed'}</span>`
-    : '<span class="pill pill-green">Open</span>';
+    : isFull
+      ? '<span class="pill pill-gray">Full</span>'
+      : '<span class="pill pill-green">Open</span>';
+  const ctaNote = s.closed
+    ? (s.closedEarly ? 'This scholarship was closed early by the office.' : 'This scholarship is closed.')
+    : isFull
+      ? 'All available slots for this scholarship are filled.'
+      : !elig.ok
+        ? 'Your profile does not match this scholarship\'s course or year requirements.'
+        : whenText(s) + ' before the deadline.';
 
   $('#detail').innerHTML = `
     <div class="detail-head">
@@ -436,15 +449,15 @@ function renderScholarshipDetail() {
       <div><dt>Deadline</dt><dd>${esc(fmtDate(s.deadline))}</dd></div>
       <div><dt>Slots</dt><dd>${esc(slotsText)}</dd></div>
     </dl>
-    ${!s.closed && !elig.ok ? `<p class="banner bad" style="margin:0 0 16px">${esc(elig.reason)}</p>` : ''}
+    ${!s.closed && !isFull && !elig.ok ? `<p class="banner bad" style="margin:0 0 16px">${esc(elig.reason)}</p>` : ''}
     <p>${esc(s.description || 'No description provided.')}</p><br>
     <h3>Requirements</h3>
     <ul class="bullets">${s.docs.map(k => `<li>${esc(docName(k))}</li>`).join('')}${priorityNotes}<li>Essay: why you need this scholarship</li></ul><br>
     <h3>How applications are scored</h3>${scoring}
     <p class="note">Points tied to a document only count after an admin verifies that document.</p>
     <div class="detail-cta">
-      <p class="muted small">${s.closed ? (s.closedEarly ? 'This scholarship was closed early by the office.' : 'This scholarship is closed.') : esc(whenText(s)) + ' before the deadline.'}</p>
-      <button type="button" class="btn btn-primary" data-action="apply-this" ${s.closed ? 'disabled' : ''}>Apply now</button>
+      <p class="muted small">${esc(ctaNote)}</p>
+      <button type="button" class="btn btn-primary" data-action="apply-this" ${canApply ? '' : 'disabled'}>Apply now</button>
     </div>`;
 }
 
@@ -607,6 +620,7 @@ function blockReason() {
   const s = chosenScholarship();
   if (state.mine.some(a => a.status === 'Approved')) return 'You already have an approved scholarship, so you cannot apply again.';
   if (s && s.closed) return 'This scholarship is already closed.';
+  if (s && s.slots != null && s.slotsLeft <= 0) return 'All slots for this scholarship are already filled.';
   if (s && state.mine.some(a => a.scholarshipId === s.id)) return 'You already applied to this scholarship. Use Track application to follow it.';
   if (s && s.courses.length && applyForm.course.value && !s.courses.includes(applyForm.course.value)) return 'Your course is not eligible for this scholarship.';
   if (s && s.years.length && applyForm.year.value && !s.years.includes(applyForm.year.value)) return 'Your year level is not eligible for this scholarship.';
@@ -1448,7 +1462,6 @@ document.addEventListener('click', async (e) => {
     location.hash = '#apply';
   }
   else if (action === 'back-scholarships') { location.hash = '#scholarships'; }
-  else if (action === 'sample-code') { $('#t-code').value = 'SCH-2026-0001'; checkCode('SCH-2026-0001'); }
   else if (action === 'track-code') { $('#t-code').value = button.dataset.code; checkCode(button.dataset.code); }
   else if (action === 'track-now') {
     closeDialog();

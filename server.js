@@ -35,19 +35,27 @@ const auditHash = (e) => crypto.createHash('sha256').update(JSON.stringify([e.se
 const actorOf = (u) => (u ? `${u.role}:${u.email}` : 'anonymous');
 
 async function audit(actor, action, target, detail = '') {
-  const last = await store.audit.last();
-  const e = {
-    seq: last ? last.seq + 1 : 1,
-    at: new Date().toISOString(),
-    actor,
-    action,
-    target: String(target),
-    detail: String(detail).slice(0, 300),
-    prev: last ? last.hash : 'GENESIS'
-  };
-  e.hash = auditHash(e);
-  await store.audit.append(e);
-  try { fs.appendFileSync(AUDIT_FILE, JSON.stringify(e) + '\n'); } catch (err) { console.error('audit.log write failed', err.message); }
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const last = await store.audit.last();
+    const e = {
+      seq: last ? last.seq + 1 : 1,
+      at: new Date().toISOString(),
+      actor,
+      action,
+      target: String(target),
+      detail: String(detail).slice(0, 300),
+      prev: last ? last.hash : 'GENESIS'
+    };
+    e.hash = auditHash(e);
+    try {
+      await store.audit.append(e);
+      try { fs.appendFileSync(AUDIT_FILE, JSON.stringify(e) + '\n'); } catch { /* ignore on ephemeral/read-only hosts */ }
+      return;
+    } catch (err) {
+      if ((err.errno === 1062 || err.code === 'ER_DUP_ENTRY') && attempt < 4) continue;
+      throw err;
+    }
+  }
 }
 
 async function verifyAudit() {
@@ -531,12 +539,18 @@ app.post('/api/applications', needRole('student'), appSubmitLimiter, upload.any(
   const s = await store.scholarships.get(b.scholarshipId);
   if (!s) fail('Choose a scholarship first.');
   if (deadlineInfo(s).closed) fail('This scholarship is already closed.');
+  if (s.slots != null && (await store.applications.countApproved(s.id)) >= s.slots) {
+    fail(`All ${s.slots} slots for this scholarship are already filled.`, 409);
+  }
   const name = needText(b.name, 'Full name', 2, 80);
-  const email = needText(b.email, 'Email', 1, 120).toLowerCase(); if (!EMAIL_RE.test(email)) fail('Enter a valid email.');
+  // Lock application email, course, and year level to the signed-in student profile to prevent eligibility/notification spoofing
+  const email = req.user.email.toLowerCase();
   const school = needText(b.school, 'School', 1, 120);
   const schoolType = needText(b.schoolType, 'School type', 1, 20); if (!SCHOOL_TYPES.includes(schoolType)) fail('Choose a school type.');
-  const course = needText(b.course, 'Course', 1, 80); if (!COURSES.includes(course)) fail('Choose a course from the list.');
-  const year = needText(b.year, 'Year level', 1, 20); if (!YEARS.includes(year)) fail('Choose a year level from the list.');
+  const course = req.user.course || needText(b.course, 'Course', 1, 80);
+  if (!COURSES.includes(course)) fail('Choose a course from the list.');
+  const year = req.user.year || needText(b.year, 'Year level', 1, 20);
+  if (!YEARS.includes(year)) fail('Choose a year level from the list.');
   const gwa = needNumber(b.gwa, 'GWA'); if (gwa < 1 || gwa > 5) fail('GWA must be between 1.00 and 5.00.');
   const income = needNumber(b.income, 'Household income'); if (income < 0 || income > 1e9) fail('Enter a valid household income.');
   const size = needNumber(b.size, 'Household size'); if (!Number.isInteger(size) || size < 1 || size > 30) fail('Household size must be a whole number from 1 to 30.');
@@ -595,18 +609,18 @@ app.get('/api/track/:code', needRole('student'), wrap(async (req, res) => {
   const code = String(req.params.code).trim().toUpperCase();
   if (!/^SCH-\d{4}-\d{4,}$/.test(code)) fail('That application code is not valid.');
   const a = await store.applications.getByCode(code);
-  if (!a) fail('No application found with that code.', 404);
+  // RA 10173 privacy: only the owning student can view their application status and documents
+  if (!a || a.userId !== req.user.id) fail('No application found with that code.', 404);
   const s = await store.scholarships.get(a.scholarshipId);
-  const mine = a.userId === req.user.id;
   const decided = a.status === 'Approved' || a.status === 'Declined';
   res.json({
-    id: mine ? a.id : undefined, mine, code: a.code, status: a.status, scholarship: s ? s.name : '(removed)', submittedAt: a.createdAt,
-    decisionNote: mine ? a.decisionNote || '' : '',
-    canWithdraw: mine && a.status === 'Submitted',
+    id: a.id, mine: true, code: a.code, status: a.status, scholarship: s ? s.name : '(removed)', submittedAt: a.createdAt,
+    decisionNote: a.decisionNote || '',
+    canWithdraw: a.status === 'Submitted',
     docs: Object.entries(a.docs).map(([k, d]) => ({
-      key: k, label: DOCS[k] || k, status: d.status, note: mine ? d.note || '' : '',
-      filename: mine ? d.filename || '' : '',
-      hasFile: mine && !!d.file, canReupload: mine && !decided && d.status === 'Rejected'
+      key: k, label: DOCS[k] || k, status: d.status, note: d.note || '',
+      filename: d.filename || '',
+      hasFile: !!d.file, canReupload: !decided && d.status === 'Rejected'
     }))
   });
 }));
@@ -772,6 +786,8 @@ app.patch('/api/admin/applications/:id/decision', needRole('admin'), wrap(async 
   const s = await store.scholarships.get(a.scholarshipId);
   if (d === 'approved') {
     if (Object.values(a.docs).some(x => x.status !== 'Verified')) fail('Verify every required document before approving.', 409);
+    const essayEnabled = s && Array.isArray(s.criteria) && s.criteria.some(c => c.key === 'essay' && c.enabled && c.weight > 0);
+    if (essayEnabled && a.essayScore === null) fail('Score the essay before approving this application.', 409);
     const userApps = await store.applications.byUser(a.userId);
     if (userApps.some(x => x.id !== a.id && x.status === 'Approved')) fail('This student already has an approved scholarship.', 409);
     if (s && s.slots != null && a.status !== 'Approved' && (await store.applications.countApproved(s.id)) >= s.slots) {

@@ -40,7 +40,7 @@ ul, ol { list-style: none; }
 }
 .input::placeholder { color: var(--muted); }
 .input:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(24, 89, 166, .15); }
-.input:disabled { background: #f1f4f9; color: var(--muted); }
+.input:disabled, .input[readonly] { background: #f1f4f9; color: var(--muted); cursor: default; }
 .input.invalid { border-color: var(--red); }
 textarea.input { height: auto; padding: 12px 14px; resize: vertical; }
 select.input {
