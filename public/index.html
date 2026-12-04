@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scholarship Sync</title>
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="/vendor/chart.js/chart.umd.js"></script>
+</head>
+<body>
+
+
+<!-- ================= SIGN IN / SIGN UP ================= -->
+<div id="auth" class="auth">
+  <aside class="auth-brand">
+    <div class="brand"><img src="assets/logo.png" alt="">Scholarship Sync</div>
+    <div class="auth-copy">
+      <div class="rule"></div>
+      <p class="tag">SCIENCE &amp; TECHNOLOGY SCHOLARSHIP PORTAL</p>
+      <h1>See your progress.<br>Own your future.</h1>
+      <p>A DOST-SEI inspired path from S&amp;T scholarship discovery to application, verification, and award tracking.</p>
+    </div>
+    <hr>
+  </aside>
+
+
+  <main class="auth-main">
+    <button type="button" class="help-link" data-action="help">HELP CENTER</button>
+    <div class="auth-box">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-role="student">Student</button>
+        <button type="button" role="tab" data-role="admin">Admin</button>
+      </div>
+
+
+      <form id="login-form" class="auth-form" novalidate>
+        <p class="kicker">ACCOUNT ACCESS</p>
+        <h2 id="login-title">Welcome back</h2>
+        <p class="sub" id="login-sub"></p>
+        <div class="field"><label for="login-email">E-mail</label>
+          <input class="input" id="login-email" name="email" type="email" placeholder="you@example.com" autocomplete="off"></div>
+        <div class="field"><label for="login-password">Password</label>
+          <input class="input" id="login-password" name="password" type="password" placeholder="Enter your password" autocomplete="off"></div>
+        <button type="button" class="link-btn forgot" data-action="forgot">Forgot password?</button>
+        <p class="error" role="alert"></p>
+        <button class="btn btn-primary btn-block">Log in</button>
+        <p class="switch" id="to-signup">Don’t have an account? <button type="button" class="link-btn" data-action="show-signup">Sign up</button></p>
+        <p class="demo-note">Demo site: student@example.com / student123, or admin@example.com / admin12345 on the Admin tab.<br>
+          <button type="button" class="link-btn" data-action="demo">Fill demo details</button></p>
+      </form>
+
+
+      <form id="signup-form" class="auth-form signup" novalidate hidden>
+        <p class="kicker">GET STARTED</p>
+        <h2>Create your student account</h2>
+        <p class="sub">Enter your details to get started with Scholarship Sync.</p>
+        <div class="field"><label for="su-name">Name</label>
+          <input class="input" id="su-name" name="name" placeholder="Enter your full name"></div>
+        <div class="row-course">
+          <div class="field"><label for="su-course">Course</label>
+            <select class="input" id="su-course" name="course" data-options="courses" data-placeholder="Select course"></select></div>
+          <div class="field"><label for="su-year">Year</label>
+            <select class="input" id="su-year" name="year" data-options="years" data-placeholder="Select year"></select></div>
+        </div>
+        <div class="field"><label for="su-school">University</label>
+          <input class="input" id="su-school" name="school" placeholder="Enter your university"></div>
+        <div class="field"><label for="su-email">E-mail</label>
+          <input class="input" id="su-email" name="email" type="email" placeholder="you@example.com" autocomplete="off"></div>
+        <div class="field"><label for="su-password">Password</label>
+          <input class="input" id="su-password" name="password" type="password" placeholder="Create a password (8+ characters)" autocomplete="new-password"></div>
+        <label class="check consent-check">
+          <input type="checkbox" id="su-consent" name="consent">
+          <span>I agree to the <button type="button" class="link-btn" data-action="terms">Terms</button> and <button type="button" class="link-btn" data-action="privacy">Data Privacy consent (RA 10173)</button>.</span>
+        </label>
+        <p class="error" role="alert"></p>
+        <button class="btn btn-primary btn-block">Sign up</button>
+        <p class="switch">Already have an account? <button type="button" class="link-btn" data-action="show-login">Log in</button></p>
+      </form>
+    </div>
+    <footer class="auth-foot">
+      <span>Scholarship Sync&ensp;/&ensp;Account access</span>
+      <span><button type="button" data-action="privacy">Privacy</button> · <button type="button" data-action="terms">Terms</button></span>
+    </footer>
+  </main>
+</div>
+
+
+<!-- ================= SIGNED-IN APP ================= -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <div class="brand"><img src="assets/logo.png" alt="">Scholarship Sync</div>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+    <div class="profile">
+      <button type="button" data-action="menu" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+        <span class="avatar" id="avatar"></span>
+        <span class="who"><strong id="who-name"></strong><small id="who-role"></small></span>
+        <span class="chev"></span>
+      </button>
+      <div class="menu" id="menu" hidden>
+        <strong>Scholarship Sync</strong><br><small id="menu-role"></small>
+        <hr>
+        <button type="button" data-action="change-password">Change password</button>
+        <button type="button" data-action="faq" id="menu-faq">FAQs</button>
+        <button type="button" class="danger" data-action="logout">Log out</button>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- Student: scholarships -->
+  <main class="page" data-view="scholarships" hidden>
+    <div class="page-head">
+      <p class="crumb">Student workspace&ensp;/&ensp;Scholarships</p>
+      <h1>Find your next opportunity</h1>
+      <p>Explore available scholarships and review what you need before applying.</p>
+    </div>
+    <div class="filters">
+      <input class="input" id="f-search" type="search" placeholder="Search scholarships" aria-label="Search scholarships">
+      <select class="input" id="f-course" aria-label="Courses" data-options="courses" data-placeholder="Courses"></select>
+      <select class="input" id="f-year" aria-label="Year level" data-options="years" data-placeholder="Year level"></select>
+      <select class="input" id="f-location" aria-label="Location" data-options="locations" data-placeholder="Location"></select>
+      <select class="input" id="f-deadline" aria-label="Deadline">
+        <option value="">Deadline</option>
+        <option value="30">Next 30 days</option>
+        <option value="365">Next 12 months</option>
+        <option value="closed">Already closed</option>
+      </select>
+    </div>
+    <div class="explore">
+      <section>
+        <p class="explore-label"><strong id="sch-count" aria-live="polite"></strong></p>
+        <div class="sch-list" id="sch-list"></div>
+      </section>
+      <section>
+        <p class="explore-label small">Select a scholarship to view details</p>
+        <article class="card detail" id="detail"></article>
+      </section>
+    </div>
+  </main>
+
+
+  <!-- Student: apply -->
+  <main class="page" data-view="apply" hidden>
+    <div class="page-head">
+      <button type="button" class="btn back-btn" data-action="back-scholarships">← Back to scholarships</button>
+      <p class="crumb">Student workspace&ensp;/&ensp;Apply</p>
+      <h1>Online application form</h1>
+      <p>Complete the form and upload the required documents for your selected scholarship.</p>
+    </div>
+    <p class="banner" id="apply-banner" role="status"></p>
+    <form class="apply" id="apply-form" novalidate>
+      <aside class="stack">
+        <div class="glass">
+          <h2 class="completion-head">Form completion <span id="pct">0%</span></h2>
+          <div class="bar"><i id="pct-bar"></i></div>
+          <p>Complete all required fields and documents to submit.</p>
+        </div>
+        <div class="card">
+          <h2>Selected scholarship</h2>
+          <p id="a-scholarship-name" class="selected-sch-name">None selected</p>
+          <p id="a-scholarship-meta" class="muted small"></p>
+        </div>
+        <div class="card">
+          <h2>Needed requirements</h2>
+          <p class="muted">The full checklist depends on your selected scholarship.</p><br>
+          <ul class="bullets" id="a-reqs"></ul>
+        </div>
+        <div class="glass">
+          <h2>How you are scored</h2>
+          <div id="a-scoring"></div>
+          <hr class="divider" style="opacity:.25">
+          <p><strong>Documents must be verified</strong></p>
+          <p>Uploading a file alone does not earn points. An admin must verify the required proof.</p>
+        </div>
+      </aside>
+
+
+      <div class="stack">
+        <section class="card">
+          <h2 class="section-title"><span class="num">01</span> Student information</h2>
+          <div class="grid-2">
+            <div class="field"><label for="a-name">Full name</label><input class="input" id="a-name" name="name" placeholder="Enter your full name"></div>
+            <div class="field"><label for="a-email">Email</label><input class="input" id="a-email" name="email" type="email" placeholder="you@example.com"></div>
+            <div class="field"><label for="a-school">School</label><input class="input" id="a-school" name="school" placeholder="Enter your school"></div>
+            <div class="field"><label for="a-schoolType">School type</label><select class="input" id="a-schoolType" name="schoolType" data-options="schoolTypes" data-placeholder="Select school type"></select></div>
+            <div class="field"><label for="a-course">Course</label><select class="input" id="a-course" name="course" data-options="courses" data-placeholder="Select course"></select></div>
+            <div class="field"><label for="a-year">Year level</label><select class="input" id="a-year" name="year" data-options="years" data-placeholder="Select year level"></select></div>
+            <div class="field"><label for="a-gwa">GWA (1.00 highest)</label><input class="input" id="a-gwa" name="gwa" type="number" min="1" max="5" step="0.01" placeholder="Enter your general average"></div>
+            <div class="field"><label for="a-income">Household monthly income</label><input class="input" id="a-income" name="income" type="number" min="0" step="1" placeholder="Enter household income"></div>
+            <div class="field"><label for="a-size">Household size</label><input class="input" id="a-size" name="size" type="number" min="1" max="30" step="1" placeholder="Number of people at home"></div>
+            <div class="field"><span class="label">Priority groups (optional)</span>
+              <div class="checks">
+                <label class="check"><input type="checkbox" name="pwd"> PWD</label>
+                <label class="check"><input type="checkbox" name="firstgen"> First-generation</label>
+              </div>
+            </div>
+          </div>
+        </section>
+        <div class="docs-essay">
+          <section class="card">
+            <h2><span class="num">02</span> Required documents</h2>
+            <p class="muted small" style="margin:8px 0 16px">Upload the documents required by your scholarship. JPG, PNG or PDF, up to 5 MB.</p>
+            <div id="a-docs"></div>
+          </section>
+          <section class="card">
+            <h2><span class="num">03</span> Essay</h2>
+            <div class="field" style="margin-top:14px">
+              <label for="a-essay">Why do you need this scholarship?</label>
+              <textarea class="input" id="a-essay" name="essay" maxlength="3000" placeholder="Write your answer here..."></textarea>
+            </div>
+            <p class="counter"><span>At least 20 characters</span><span id="essay-count">0 characters</span></p>
+          </section>
+        </div>
+        <div class="submit-row">
+          <p id="missing" aria-live="polite"></p>
+          <button class="btn btn-primary" id="submit-app" disabled>Submit application</button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+
+  <!-- Student: track -->
+  <main class="page track-page" data-view="track" hidden>
+    <div class="page-head">
+      <p class="crumb">Student workspace&ensp;/&ensp;Track application</p>
+      <h1>Track my application</h1>
+      <p>Keep up with your application status and document review in one place.</p>
+    </div>
+    <div class="track">
+      <section class="card">
+        <h2>Check your application</h2>
+        <p class="muted">Enter your application code to see where things stand.</p>
+        <form id="track-form" novalidate>
+          <div class="field"><label for="t-code">Application code</label>
+            <input class="input" id="t-code" placeholder="Enter application code" autocomplete="off"></div>
+          <p class="error" role="alert"></p>
+          <button class="btn btn-primary">Check status →</button>
+        </form>
+        <hr class="divider" style="margin-top:32px">
+        <h4>My submitted applications</h4>
+        <div id="my-apps-list" class="my-apps-list"><p class="muted small">Loading your applications...</p></div>
+        <hr class="divider" style="margin-top:24px">
+        <h4>Where can I find my code?</h4>
+        <p class="muted small">Use the application code provided when you submitted your application. To try the demo, enter <button type="button" class="link-btn" data-action="sample-code">SCH-2026-0001</button>.</p>
+      </section>
+      <section class="card progress" id="track-result" aria-live="polite"></section>
+    </div>
+    <div class="glass">
+      <h3>A clear view of every step</h3>
+      <p>Submitted → Under review → Decision. Check your code to see which stage your application has reached.</p>
+    </div>
+  </main>
+
+
+  <!-- Admin: dashboard -->
+  <main class="page narrow" data-view="dashboard" hidden>
+    <div class="page-head">
+      <p class="crumb">Overview</p>
+      <h1>Admin dashboard</h1>
+      <p>Review applications, verify documents, and manage decisions.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+    <section class="card table-card">
+      <div class="table-head">
+        <h2>Applications</h2>
+        <p class="muted small">Review and manage scholarship applications.</p>
+        <div class="toolbar">
+          <input class="input" id="d-search" type="search" placeholder="Search by code or reference" aria-label="Search applications">
+          <select class="input" id="d-status" aria-label="Status">
+            <option value="">All status</option><option>Submitted</option><option>Under review</option><option>Approved</option><option>Declined</option>
+          </select>
+          <button type="button" class="btn btn-outline" id="d-export-csv">Export CSV</button>
+          <button type="button" class="btn btn-outline" data-action="reload">Reload page</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Code</th><th>Applicant</th><th>Scholarship</th><th>Score</th><th>Essay</th><th>Documents</th><th>Status</th><th>Decision</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <div class="pager"><span id="showing"></span><div id="pages"></div></div>
+  </main>
+
+
+  <!-- Admin: scholarship setup -->
+  <main class="page narrow" data-view="setup" hidden>
+    <div class="page-head">
+      <p class="crumb">Configuration</p>
+      <h1>Scholarship setup</h1>
+      <p>Each scholarship has its own required documents and its own scoring.</p>
+    </div>
+    <div class="card picker">
+      <label for="s-pick">Scholarship</label>
+      <div class="picker-row">
+        <select class="input" id="s-pick"></select>
+        <span id="s-status-pill"></span>
+        <button type="button" class="btn btn-outline" id="s-toggle-closed" hidden></button>
+      </div>
+    </div>
+    <form id="setup-form" novalidate>
+      <div class="setup">
+        <section class="card">
+          <h2 class="section-title">Scholarship information</h2>
+          <div class="field"><label for="s-name">Name</label><input class="input" id="s-name" name="name" placeholder="Enter scholarship name"></div>
+          <div class="field"><label for="s-sponsor">Sponsor</label><input class="input" id="s-sponsor" name="sponsor" placeholder="Enter sponsor"></div>
+          <div class="grid-2">
+            <div class="field"><label for="s-location">Location available</label><select class="input" id="s-location" name="location" data-options="locations" data-placeholder="Select location"></select></div>
+            <div class="field"><label for="s-deadline">Deadline</label><input class="input" id="s-deadline" name="deadline" type="date"></div>
+            <label class="field">
+  <span class="label">Slots</span>
+  <input class="input" type="number" id="s-slots" min="1" placeholder="e.g. 10">
+</label>
+            <div class="field"><span class="label">Courses</span><details class="multi" id="s-courses"></details></div>
+            <div class="field"><span class="label">Year levels</span><details class="multi" id="s-years"></details></div>
+          </div>
+          <p class="muted" style="font-size:10px;margin:-8px 0 18px">None selected = all courses and year levels.</p>
+          <div class="field"><label for="s-desc">Description</label><textarea class="input" id="s-desc" name="description" placeholder="Describe the scholarship and who it supports..."></textarea></div>
+          <div class="field"><span class="label">Required documents</span><div class="checkbox-box" id="s-docs"></div></div>
+        </section>
+        <div>
+          <section class="card criteria">
+            <div class="criteria-title"><h2>Scoring criteria</h2><span class="pill pill-blue" id="s-enabled"></span></div>
+            <p>Weights are shares of the total. For grades, the min value gives 0 points and the max value gives 100 points.</p>
+            <p class="note">A criterion tied to a required document earns points only after an admin marks that document Verified.</p>
+            <div class="table-scroll">
+              <table><thead><tr><th>Use</th><th>Criterion</th><th>Proof needed</th><th>Weight</th><th>Min value</th><th>Max value</th></tr></thead>
+                <tbody id="s-criteria"></tbody></table>
+            </div>
+          </section>
+          <div class="glass">
+            <h3>Make requirements clear from the start</h3>
+            <p class="small">Choose the documents students need to provide, then enable the criteria you want to use to evaluate applications.</p>
+          </div>
+        </div>
+      </div>
+      <p class="banner bad" id="s-error" role="alert" style="margin:18px 0 0" hidden></p>
+      <div class="submit-row" style="margin-top:20px">
+        <p>Review scholarship details and scoring before adding.</p>
+        <button class="btn btn-primary" id="s-submit">Add scholarship</button>
+      </div>
+    </form>
+  </main>
+
+
+  <!-- Admin: business analytics -->
+  <main class="page narrow" data-view="analytics" hidden>
+    <div class="page-head">
+      <p class="crumb">Business analytics</p>
+      <h1>Analytics dashboard</h1>
+      <p>Descriptive, diagnostic, predictive and prescriptive insights from the scholarship data.</p>
+    </div>
+    <div class="stats" id="an-kpis"></div>
+    <section class="glass" id="an-insights"></section>
+    <div class="chart-grid">
+      <section class="card chart-card"><h3>Applications over the last 30 days</h3><p class="muted small">Descriptive: new applications per day and the running total.</p><div class="chart-box"><canvas id="an-timeline"></canvas></div></section>
+      <section class="card chart-card"><h3>Application status</h3><p class="muted small">Descriptive: where applications are in the process.</p><div class="chart-box"><canvas id="an-status"></canvas></div></section>
+      <section class="card chart-card"><h3>Approval rate by course</h3><p class="muted small">Diagnostic: which groups are approved more often. Number in brackets is applications.</p><div class="chart-box"><canvas id="an-course"></canvas></div></section>
+      <section class="card chart-card"><h3>Score distribution</h3><p class="muted small">Descriptive: how many applications fall in each score range.</p><div class="chart-box"><canvas id="an-scores"></canvas></div></section>
+      <section class="card chart-card"><h3>Document rejections</h3><p class="muted small">Diagnostic: which documents are rejected most often (per 100 uploads).</p><div class="chart-box"><canvas id="an-docs"></canvas></div></section>
+      <section class="card chart-card"><h3>Slots, applications and projection</h3><p class="muted small">Predictive: projected applications at each deadline, from a linear-regression trend of the last 28 days.</p><div class="chart-box"><canvas id="an-compete"></canvas></div></section>
+    </div>
+    <section class="card table-card analytics-table">
+      <div class="table-head"><h2>Competition and projection</h2><p class="muted small">Applicants per slot, and applications expected by the deadline if the recent trend continues.</p></div>
+      <div class="table-scroll"><table><thead><tr><th>Scholarship</th><th>Slots</th><th>Applications</th><th>Approved</th><th>Slots left</th><th>Competition</th><th>Closes in</th><th>Projected total</th></tr></thead><tbody id="an-competition"></tbody></table></div>
+    </section>
+    <section class="card table-card analytics-table">
+      <div class="table-head"><h2>Recommended awardees</h2><p class="muted small">Prescriptive: the highest-scoring applicants for each scholarship, one per slot. Ties go to the earlier submission. The admin still makes the final decision.</p></div>
+      <div id="an-shortlist" class="shortlist"></div>
+    </section>
+  </main>
+
+
+  <!-- Admin: equity report -->
+  <main class="page narrow" data-view="equity" hidden>
+    <div class="page-head">
+      <p class="crumb">Insights &amp; fairness</p>
+      <h1>Equity report</h1>
+      <p>Understand approval rates across applicant groups.</p>
+    </div>
+    <div class="equity-top" id="equity-top"></div>
+    <div class="equity">
+      <div class="stack">
+        <section class="card"><h2>Applicant characteristics</h2><p class="section-title">Approval rate (number of applications)</p><div id="eq-traits"></div></section>
+        <div class="glass"><h2>Read the numbers in context</h2>
+          <p>Each bar shows the approval rate within that group. The number in parentheses is its application count.</p>
+          <p>Small groups can produce large percentage changes. A group with 0 applications has no observations.</p></div>
+      </div>
+      <div class="stack">
+        <section class="card"><h2>Household income</h2><p class="section-title">Monthly income · Approval rate (applications)</p><div id="eq-income"></div></section>
+        <section class="card"><h2>School type</h2><p class="section-title">Approval rate (number of applications)</p><div id="eq-school"></div></section>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Approval rate overview</h3>
+      <div class="chart-box" style="height:220px;margin-top:12px"><canvas id="equity-chart"></canvas></div>
+    </div>
+  </main>
+
+
+  <!-- Admin: audit log -->
+  <main class="page narrow" data-view="audit" hidden>
+    <div class="page-head">
+      <p class="crumb">Security &amp; compliance</p>
+      <h1>Audit log</h1>
+      <p>Tamper-evident hash-chained record of account, application, document, and decision events.</p>
+    </div>
+    <p class="banner" id="audit-chain" role="status"></p>
+    <section class="card table-card">
+      <div class="table-head">
+        <h2>Activity trail</h2>
+        <p class="muted small">Each entry stores a cryptographic SHA-256 hash linking back to the previous entry.</p>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>#</th><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th><th>Entry hash</th></tr></thead>
+          <tbody id="audit-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <div class="pager"><span id="audit-showing"></span><div id="audit-pages"></div></div>
+  </main>
+
+
+  <footer class="page-foot" id="page-foot"></footer>
+</div>
+
+
+<!-- ================= FAQ DRAWER ================= -->
+<div class="drawer-wrap" id="faq" hidden>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="faq-title">
+    <div class="drawer-head"><h2 id="faq-title">Frequently asked questions</h2>
+      <button type="button" class="btn btn-outline" data-action="close-faq">Close</button></div>
+    <p>Quick answers about applying, scoring and tracking.</p>
+    <div class="faq-list">
+      <article><h3>Who can apply?</h3><p>Filipino citizens who are enrolled in, or about to start, a course and year level listed on the scholarship page. You can't apply if you already have an approved scholarship here.</p></article>
+      <article><h3>How do I apply?</h3><p>Open Scholarships, pick one, and select Apply. Fill in the form, upload the required documents and submit. You get a reference number such as SCH-2026-0001. Keep it, because you need it to track your application.</p></article>
+      <article><h3>Which documents do I need?</h3><p>Each scholarship page lists its requirements. If you tick PWD or first-generation, you also upload a PWD ID or a signed affidavit. Some scholarships also ask for a certificate of indigency. Files must be JPG, PNG or PDF, up to 5 MB each.</p></article>
+      <article><h3>How is my application scored?</h3><p>Each scholarship scores a few criteria, such as general average, income per person, priority group and the essay, with its own weights. Points count only after the office verifies your document and confirms the number on it. Your score isn't shown to applicants.</p></article>
+      <article><h3>What is per capita income?</h3><p>Your monthly household income divided by the number of people in your household. Entering the right household size matters.</p></article>
+      <article><h3>What if I qualify for more than one priority group?</h3><p>The priority points count once, no matter how many boxes apply to you.</p></article>
+      <article><h3>How are ties and slots handled?</h3><p>Each scholarship has a limited number of slots. Applicants are ranked by verified score. Ties go to the earlier submission.</p></article>
+    </div>
+    <footer>Scholarship Sync&ensp;/&ensp;Student support</footer>
+  </aside>
+</div>
+
+
+<div class="overlay" id="overlay" hidden><div class="dialog" id="dialog" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

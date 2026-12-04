@@ -1,0 +1,301 @@
+{
+  "meta": {
+    "counter": 1
+  },
+  "users": [
+    {
+      "id": "37dee500-6c2f-4e38-a591-283e522f1d75",
+      "role": "admin",
+      "name": "Scholarship Office",
+      "email": "admin@example.com",
+      "salt": "81233c5819277e4ffc0696ef99e643de",
+      "hash": "91491c6cf1e3dca3bd9e5bf14f998598e046cb3577d2bf8c37eea1cbea446a2a3f4dd8fed28b940917acc8eb76bdf7e1464088f040fa9ff4a31e30a848190d57"
+    },
+    {
+      "id": "70b6a432-ff79-4177-8950-15f2a3ab051c",
+      "role": "student",
+      "name": "Demo Student",
+      "email": "student@example.com",
+      "course": "BS Information Technology",
+      "year": "3rd year",
+      "school": "Demo State University",
+      "salt": "0a72f355979d25586067afbf9fb05568",
+      "hash": "ad686efb7d1fef69a723fffe7421b054ae920dfc997f5163e7cf827021246a1f6355a6eb3a3a65ebdb7701a2abc3642b878c2084ee52164ed5f8010c47a2b070"
+    }
+  ],
+  "scholarships": [
+    {
+      "id": "4617b268-66ee-41c4-b6dd-5e65356153cc",
+      "name": "Future Builders Scholarship",
+      "sponsor": "Builders Foundation",
+      "location": "Nationwide",
+      "deadline": "2026-12-27",
+      "courses": [
+        "BS Computer Science",
+        "BS Information Technology",
+        "BS Civil Engineering"
+      ],
+      "years": [],
+      "description": "Supports students in technology and engineering programs who show strong grades and financial need.",
+      "docs": [
+        "report_card",
+        "income_cert",
+        "enrollment"
+      ],
+      "criteria": [
+        {
+          "key": "gwa",
+          "enabled": true,
+          "weight": 40,
+          "min": 3,
+          "max": 1
+        },
+        {
+          "key": "income",
+          "enabled": true,
+          "weight": 30,
+          "min": 20000,
+          "max": 0
+        },
+        {
+          "key": "priority",
+          "enabled": true,
+          "weight": 15,
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "essay",
+          "enabled": true,
+          "weight": 15,
+          "min": null,
+          "max": null
+        }
+      ],
+      "createdAt": "2026-12-03T03:08:56.450Z",
+      "slots": null,
+      "closedEarly": false
+    },
+    {
+      "id": "8e8f1f99-4a98-4160-b5ef-1b1b6eea9757",
+      "name": "Community Health Grant",
+      "sponsor": "Provincial Health Office",
+      "location": "Calabarzon",
+      "deadline": "2027-01-27",
+      "courses": [
+        "BS Nursing"
+      ],
+      "years": [
+        "2nd year",
+        "3rd year",
+        "4th year"
+      ],
+      "description": "Tuition support for nursing students committed to serving communities in Calabarzon.",
+      "docs": [
+        "report_card",
+        "income_cert",
+        "school_id"
+      ],
+      "criteria": [
+        {
+          "key": "gwa",
+          "enabled": true,
+          "weight": 50,
+          "min": 3,
+          "max": 1
+        },
+        {
+          "key": "income",
+          "enabled": true,
+          "weight": 25,
+          "min": 20000,
+          "max": 0
+        },
+        {
+          "key": "priority",
+          "enabled": true,
+          "weight": 10,
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "essay",
+          "enabled": true,
+          "weight": 15,
+          "min": null,
+          "max": null
+        }
+      ],
+      "createdAt": "2026-12-03T03:08:56.450Z",
+      "slots": null,
+      "closedEarly": false
+    },
+    {
+      "id": "c50e199f-8560-4de2-96de-4884f21323c9",
+      "name": "First Generation Scholars Fund",
+      "sponsor": "Open Doors PH",
+      "location": "Nationwide",
+      "deadline": "2027-04-02",
+      "courses": [],
+      "years": [
+        "1st year",
+        "2nd year"
+      ],
+      "description": "For first-generation college students from any course, with emphasis on need and personal story.",
+      "docs": [
+        "income_cert",
+        "enrollment"
+      ],
+      "criteria": [
+        {
+          "key": "gwa",
+          "enabled": false,
+          "weight": 0,
+          "min": 3,
+          "max": 1
+        },
+        {
+          "key": "income",
+          "enabled": true,
+          "weight": 40,
+          "min": 20000,
+          "max": 0
+        },
+        {
+          "key": "priority",
+          "enabled": true,
+          "weight": 30,
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "essay",
+          "enabled": true,
+          "weight": 30,
+          "min": null,
+          "max": null
+        }
+      ],
+      "createdAt": "2026-12-03T03:08:56.450Z",
+      "slots": null,
+      "closedEarly": false
+    },
+    {
+      "id": "c4f4b096-08da-4d3b-8f4d-d6356e49897c",
+      "name": "Early Bird Award (closed)",
+      "sponsor": "Alumni Association",
+      "location": "Metro Manila",
+      "deadline": "2026-11-23",
+      "courses": [],
+      "years": [],
+      "description": "A past scholarship kept for reference.",
+      "docs": [
+        "report_card"
+      ],
+      "criteria": [
+        {
+          "key": "gwa",
+          "enabled": true,
+          "weight": 100,
+          "min": 3,
+          "max": 1
+        },
+        {
+          "key": "income",
+          "enabled": false,
+          "weight": 0,
+          "min": 20000,
+          "max": 0
+        },
+        {
+          "key": "priority",
+          "enabled": false,
+          "weight": 0,
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "essay",
+          "enabled": false,
+          "weight": 0,
+          "min": null,
+          "max": null
+        }
+      ],
+      "createdAt": "2026-12-03T03:08:56.450Z",
+      "slots": null,
+      "closedEarly": false
+    }
+  ],
+  "applications": [
+    {
+      "id": "321185e3-bcf3-457c-a24e-6b9ce407150c",
+      "code": "SCH-2026-0001",
+      "userId": "70b6a432-ff79-4177-8950-15f2a3ab051c",
+      "scholarshipId": "4617b268-66ee-41c4-b6dd-5e65356153cc",
+      "name": "Demo Student",
+      "email": "student@example.com",
+      "school": "Demo State University",
+      "schoolType": "Public",
+      "course": "BS Information Technology",
+      "year": "3rd year",
+      "gwa": 1.75,
+      "income": 18000,
+      "size": 5,
+      "groups": [],
+      "essay": "I am the first in my family to reach college and this scholarship would let me focus on my studies.",
+      "essayScore": null,
+      "status": "Submitted",
+      "createdAt": "2026-12-03T03:08:56.450Z",
+      "docs": {
+        "report_card": {
+          "status": "Pending",
+          "filename": null,
+          "file": null
+        },
+        "income_cert": {
+          "status": "Pending",
+          "filename": null,
+          "file": null
+        },
+        "enrollment": {
+          "status": "Pending",
+          "filename": null,
+          "file": null
+        }
+      }
+    }
+  ],
+  "audit": [
+    {
+      "seq": 1,
+      "at": "2026-12-03T03:13:58.847Z",
+      "actor": "admin:admin@example.com",
+      "action": "auth.login",
+      "target": "admin@example.com",
+      "detail": "",
+      "prev": "GENESIS",
+      "hash": "d6706095e29c2840366602fdeabc13cd9ad1a884d80fa2f0e0b620ccf9024d77"
+    },
+    {
+      "seq": 2,
+      "at": "2026-12-03T03:32:50.262Z",
+      "actor": "admin:admin@example.com",
+      "action": "auth.login",
+      "target": "admin@example.com",
+      "detail": "",
+      "prev": "d6706095e29c2840366602fdeabc13cd9ad1a884d80fa2f0e0b620ccf9024d77",
+      "hash": "afc8cc7deea86d8e221d8ac8063ad2f09f0f5621665e6d5ca1f05462bdb8da08"
+    },
+    {
+      "seq": 3,
+      "at": "2026-12-03T03:37:32.537Z",
+      "actor": "admin:admin@example.com",
+      "action": "auth.login",
+      "target": "admin@example.com",
+      "detail": "",
+      "prev": "afc8cc7deea86d8e221d8ac8063ad2f09f0f5621665e6d5ca1f05462bdb8da08",
+      "hash": "268244fa594ea2bbac8cd116dc13e327ea184328e4ac2672d7ea08de8027ed91"
+    }
+  ]
+}
