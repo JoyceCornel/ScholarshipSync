@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scholarship Sync</title>
-  <link rel="stylesheet" href="assets/fonts.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/styles.css">
   <script src="/vendor/chart.js/chart.umd.js"></script>
 </head>
 <body>
@@ -14,7 +14,7 @@
 <!-- ================= SIGN IN / SIGN UP ================= -->
 <div id="auth" class="auth">
   <aside class="auth-brand">
-    <div class="brand"><img src="assets/logo.png" alt="">Scholarship Sync</div>
+    <div class="brand"><img src="/assets/logo.png" alt="">Scholarship Sync</div>
     <div class="auth-copy">
       <div class="rule"></div>
       <p class="tag">SCIENCE &amp; TECHNOLOGY SCHOLARSHIP PORTAL</p>
@@ -28,26 +28,18 @@
   <main class="auth-main">
     <button type="button" class="help-link" data-action="help">HELP CENTER</button>
     <div class="auth-box">
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" data-role="student">Student</button>
-        <button type="button" role="tab" data-role="admin">Admin</button>
-      </div>
-
-
       <form id="login-form" class="auth-form" novalidate>
-        <p class="kicker">ACCOUNT ACCESS</p>
+        <p class="kicker" id="login-kicker">STUDENT PORTAL</p>
         <h2 id="login-title">Welcome back</h2>
         <p class="sub" id="login-sub"></p>
         <div class="field"><label for="login-email">E-mail</label>
-          <input class="input" id="login-email" name="email" type="email" placeholder="you@example.com" autocomplete="off"></div>
+          <input class="input" id="login-email" name="email" type="email" placeholder="you@gmail.com" autocomplete="off"></div>
         <div class="field"><label for="login-password">Password</label>
           <input class="input" id="login-password" name="password" type="password" placeholder="Enter your password" autocomplete="off"></div>
         <button type="button" class="link-btn forgot" data-action="forgot">Forgot password?</button>
         <p class="error" role="alert"></p>
-        <button class="btn btn-primary btn-block">Log in</button>
+        <button class="btn btn-primary btn-block" id="login-submit">Log in</button>
         <p class="switch" id="to-signup">Don’t have an account? <button type="button" class="link-btn" data-action="show-signup">Sign up</button></p>
-        <p class="demo-note">Demo site: student@example.com / student123, or admin@example.com / admin12345 on the Admin tab.<br>
-          <button type="button" class="link-btn" data-action="demo">Fill demo details</button></p>
       </form>
 
 
@@ -89,7 +81,7 @@
 <!-- ================= SIGNED-IN APP ================= -->
 <div id="app" class="app" hidden>
   <header class="topbar">
-    <div class="brand"><img src="assets/logo.png" alt="">Scholarship Sync</div>
+    <div class="brand"><img src="/assets/logo.png" alt="">Scholarship Sync</div>
     <nav class="nav" id="nav" aria-label="Main"></nav>
     <div class="profile">
       <button type="button" data-action="menu" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
@@ -454,8 +446,23 @@
 
 
 <div class="overlay" id="overlay" hidden><div class="dialog" id="dialog" role="dialog" aria-modal="true"></div></div>
+<div class="doc-viewer-overlay" id="doc-viewer-overlay" hidden>
+  <div class="doc-viewer-modal" role="dialog" aria-modal="true" aria-labelledby="doc-viewer-title">
+    <div class="doc-viewer-head">
+      <div>
+        <h2 id="doc-viewer-title">Document Preview</h2>
+        <small id="doc-viewer-filename" class="muted"></small>
+      </div>
+      <div class="doc-viewer-actions">
+        <a id="doc-viewer-newtab" class="btn btn-outline" href="#" target="_blank" rel="noopener">Open in new tab</a>
+        <button type="button" class="doc-viewer-close" id="doc-viewer-close" aria-label="Close document preview" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+    <div class="doc-viewer-body" id="doc-viewer-body"></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="app.js"></script>
+<script src="/app.js"></script>
 </body>
 </html>
