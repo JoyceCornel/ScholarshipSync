@@ -568,10 +568,13 @@ app.post('/api/applications', needRole('student'), appSubmitLimiter, upload.any(
     for (const k of keys) {
       const f = files[k];
       const file = `${id}_${k}.${f.ext}`;
-      fs.writeFileSync(path.join(UPLOAD_DIR, file), f.buf);
-      written.push(file);
-      docs[k] = { status: 'Pending', note: '', filename: f.name, file, sha256: sha(f.buf), rejections: 0 };
+      try {
+        fs.writeFileSync(path.join(UPLOAD_DIR, file), f.buf);
+        written.push(file);
+      } catch { /* ignore disk write error on read-only/ephemeral hosts; fileData is stored in DB */ }
+      docs[k] = { status: 'Pending', note: '', filename: f.name, file, sha256: sha(f.buf), rejections: 0, fileData: f.buf };
     }
+    await store.documents.ensureReady();
     await store.transaction(async () => {
       const num = await store.applications.nextNumber();
       code = `SCH-${new Date().getFullYear()}-${String(num).padStart(4, '0')}`;
@@ -619,10 +622,10 @@ app.put('/api/applications/:id/docs/:key', needRole('student'), appSubmitLimiter
 
   const f = validateUploadedFile(req.file, DOCS[req.params.key]);
   const file = `${a.id}_${req.params.key}_${Date.now()}.${f.ext}`;
-  fs.writeFileSync(path.join(UPLOAD_DIR, file), f.buf);
+  try { fs.writeFileSync(path.join(UPLOAD_DIR, file), f.buf); } catch { /* stored in DB */ }
   const oldHash = d.sha256 ? d.sha256.slice(0, 12) : 'n/a';
   const oldFile = d.file;
-  Object.assign(d, { status: 'Pending', note: '', filename: f.name, file, sha256: sha(f.buf) });
+  Object.assign(d, { status: 'Pending', note: '', filename: f.name, file, sha256: sha(f.buf), fileData: f.buf });
   await store.applications.save(a);
   removeFile(oldFile);
   await audit(actorOf(req.user), 'document.replaced', `${a.code}/${req.params.key}`, `sha256 ${oldHash} -> ${d.sha256.slice(0, 12)}`);
@@ -645,10 +648,14 @@ app.get('/api/files/:id/:key', needUser, wrap(async (req, res) => {
   const d = a.docs[req.params.key];
   if (!d || !d.file) fail('File not found.', 404);
   const fullPath = path.resolve(UPLOAD_DIR, path.basename(d.file));
-  if (!fs.existsSync(fullPath)) fail('File not found.', 404);
   const ext = path.extname(d.file).slice(1).toLowerCase();
   res.set({ 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Disposition': `inline; filename="${String(d.filename).replace(/"/g, '')}"` });
-  res.sendFile(fullPath);
+  if (fs.existsSync(fullPath)) {
+    return res.sendFile(fullPath);
+  }
+  const blob = await store.documents.getData(a.id, req.params.key);
+  if (!blob) fail('File not found.', 404);
+  res.send(blob);
 }));
 
 /* ------------------------------------------------------------------ *

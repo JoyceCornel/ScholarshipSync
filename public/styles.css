@@ -74,15 +74,12 @@ select.input.empty { color: var(--muted); }
 
 /* ---------- Sign in / sign up ---------- */
 .auth { display: grid; grid-template-columns: minmax(380px, 39.6%) 1fr; min-height: 100vh; }
-.auth-brand { display: flex; flex-direction: column; padding: 40px 60px 112px; color: #fff; background: var(--page-gradient); }
+.auth-brand { display: flex; flex-direction: column; padding: 40px 48px; color: #fff; background: var(--page-gradient); }
 .brand { display: flex; align-items: center; gap: 15px; font-weight: 700; font-size: 21px; white-space: nowrap; }
 .brand img { width: 54px; height: auto; }
-.auth-copy { margin-top: clamp(60px, 18vh, 192px); }
-.auth-copy .rule { width: 48px; height: 4px; border-radius: 4px; background: var(--green); margin-bottom: 24px; }
-.auth-copy .tag { font-size: 12px; font-weight: 700; color: var(--mint); margin-bottom: 42px; }
-.auth-copy h1 { font-size: clamp(32px, 3.2vw, 47px); line-height: 1.15; letter-spacing: -.01em; margin-bottom: 42px; }
-.auth-copy p:last-child { font-size: 18px; line-height: 1.65; color: #d5ebf7; max-width: 400px; }
-.auth-brand hr { border: 0; height: 1px; background: rgba(255, 255, 255, .25); margin-top: auto; }
+.auth-copy { margin: auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; padding: 32px 0; }
+.auth-copy h1 { font-size: clamp(28px, 3vw, 42px); line-height: 1.2; letter-spacing: -.01em; margin-bottom: 18px; max-width: 440px; }
+.auth-copy p:last-child { font-size: 15px; line-height: 1.65; color: #d5ebf7; max-width: 400px; }
 
 .auth-main { display: flex; flex-direction: column; align-items: center; padding: 40px 32px; position: relative; }
 .help-link { position: absolute; top: 46px; right: clamp(24px, 9%, 130px); font-size: 11px; font-weight: 700; color: var(--muted); }
@@ -409,10 +406,8 @@ tr.docs-row td { background: #eef5fd; padding: 14px 20px; }
   .card { padding: 16px; }
   .input { font-size: 16px; }
   .auth-brand { padding: 20px 16px; }
-  .auth-copy { margin-top: 18px; }
-  .auth-copy .rule { margin-bottom: 14px; }
-  .auth-copy .tag { margin-bottom: 10px; }
-  .auth-copy h1 { font-size: 26px; margin-bottom: 10px; }
+  .auth-copy { margin: 14px 0 4px; padding: 8px 0; }
+  .auth-copy h1 { font-size: 24px; margin-bottom: 10px; }
   .auth-copy p:last-child { font-size: 14px; line-height: 1.5; }
   .auth-form { margin-top: 20px; }
   .auth-form h2 { font-size: 24px; }

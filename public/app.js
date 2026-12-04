@@ -34,7 +34,12 @@ async function api(method, url, body) {
   const response = await fetch(url, options);
   let data = {};
   try { data = await response.json(); } catch (e) { /* no JSON body */ }
-  if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  if (!response.ok) {
+    if (response.status === 413) {
+      throw new Error(data.error || 'Uploaded files are too large together (max ~4 MB total). Please try smaller images or PDFs.');
+    }
+    throw new Error(data.error || 'Something went wrong. Please try again.');
+  }
   return data;
 }
 
@@ -138,16 +143,50 @@ document.addEventListener('change', (e) => {
   if (e.target.matches('select.input')) e.target.classList.toggle('empty', !e.target.value);
 });
 
+// Automatically resize/compress large JPG/PNG photos so multi-file submissions stay fast and under Vercel's 4.5 MB limit
+function compressImageIfNeeded(file) {
+  if (!/\.(jpe?g|png)$/i.test(file.name) || file.size <= 450 * 1024) return Promise.resolve(file);
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob((blob) => {
+        if (!blob || blob.size >= file.size) return resolve(file);
+        const baseName = file.name.replace(/\.[^.]+$/, '');
+        resolve(new File([blob], baseName + '.jpg', { type: 'image/jpeg' }));
+      }, 'image/jpeg', 0.82);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 // Open the file picker and check type and size
 function pickFile() {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.jpg,.jpeg,.png,.pdf';
-    input.onchange = () => {
-      const file = input.files[0];
-      if (!file) return resolve(null);
-      if (!/\.(jpe?g|png|pdf)$/i.test(file.name)) { toast('Only JPG, PNG or PDF files are allowed.'); return resolve(null); }
+    input.onchange = async () => {
+      const rawFile = input.files[0];
+      if (!rawFile) return resolve(null);
+      if (!/\.(jpe?g|png|pdf)$/i.test(rawFile.name)) { toast('Only JPG, PNG or PDF files are allowed.'); return resolve(null); }
+      const file = await compressImageIfNeeded(rawFile);
       if (file.size > 5 * 1024 * 1024) { toast('That file is larger than 5 MB.'); return resolve(null); }
       resolve(file);
     };
@@ -1538,23 +1577,32 @@ async function loadAnalytics() {
     data: { labels: d.docs.map(x => x.label), datasets: [{ label: 'Rejections per 100 uploads', data: d.docs.map(x => x.rate ?? 0), backgroundColor: COLORS.red }] },
     options: { scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
   });
-  const activeComp = d.competition.filter(c => !c.closed || c.applications > 0).slice(0, 10);
+  const activeComp = d.competition.filter(c => !c.closed || c.applications > 0).slice(0, 8);
   const compList = activeComp.length ? activeComp : d.competition.slice(0, 8);
-  const shortLabel = (name) => (name.length > 26 ? name.slice(0, 25).trimEnd() + '…' : name);
+  const shortLabel = (name) => {
+    const clean = name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s*—.*$/, '').replace(/\s+/g, ' ').trim();
+    return clean.length > 26 ? clean.slice(0, 25).trimEnd() + '…' : clean;
+  };
+  const competeBox = $('#an-compete') && $('#an-compete').parentElement;
+  if (competeBox) competeBox.style.height = Math.max(260, compList.length * 42) + 'px';
   drawChart('compete', 'an-compete', {
     type: 'bar',
     data: {
       labels: compList.map(c => shortLabel(c.name)),
       datasets: [
-        { label: 'Slots', data: compList.map(c => c.slots ?? 0), backgroundColor: COLORS.gray },
-        { label: 'Applications now', data: compList.map(c => c.applications), backgroundColor: COLORS.teal },
-        { label: 'Projected by deadline', data: compList.map(c => c.projected), backgroundColor: COLORS.amber }
+        { label: 'Slots', data: compList.map(c => c.slots ?? 0), backgroundColor: COLORS.gray, barThickness: 8 },
+        { label: 'Applications now', data: compList.map(c => c.applications), backgroundColor: COLORS.teal, barThickness: 8 },
+        { label: 'Projected by deadline', data: compList.map(c => c.projected), backgroundColor: COLORS.amber, barThickness: 8 }
       ]
     },
     options: {
       indexAxis: 'y',
-      scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
+      scales: {
+        x: { beginAtZero: true, ticks: { precision: 0 } },
+        y: { ticks: { autoSkip: false, font: { size: 11 } } }
+      },
       plugins: {
+        legend: { position: 'bottom' },
         tooltip: {
           callbacks: {
             title: (items) => (items.length && compList[items[0].dataIndex] ? compList[items[0].dataIndex].name : '')

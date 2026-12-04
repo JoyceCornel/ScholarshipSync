@@ -158,30 +158,59 @@ function applicationFromRow(row, docRows) {
   return { ...rest, groups: fromJson(priorityGroups), docs };
 }
 
+let fileDataReady = false;
+async function ensureFileDataColumn() {
+  if (fileDataReady) return;
+  try {
+    await pool.execute('ALTER TABLE documents ADD COLUMN fileData LONGBLOB NULL DEFAULT NULL');
+  } catch (err) {
+    // 1060 = ER_DUP_FIELDNAME (column already exists)
+    if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') throw err;
+  }
+  fileDataReady = true;
+}
+
+const DOC_META_COLS = 'applicationId, docKey, status, note, filename, file, rejections, sha256';
+
 async function saveDocs(applicationId, docs) {
-  const sql = `INSERT INTO documents (applicationId, docKey, status, note, filename, file, rejections, sha256)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  await ensureFileDataColumn();
+  const sql = `INSERT INTO documents (applicationId, docKey, status, note, filename, file, rejections, sha256, fileData)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE
       status = VALUES(status),
       note = VALUES(note),
       filename = VALUES(filename),
       file = VALUES(file),
       rejections = VALUES(rejections),
-      sha256 = VALUES(sha256)`;
+      sha256 = VALUES(sha256),
+      fileData = COALESCE(VALUES(fileData), fileData)`;
   for (const key in docs) {
     const d = docs[key];
     await query(sql, [
       applicationId, key, d.status, d.note || '', d.filename ?? null,
-      d.file ?? null, d.rejections || 0, d.sha256 ?? null
+      d.file ?? null, d.rejections || 0, d.sha256 ?? null,
+      Buffer.isBuffer(d.fileData) ? d.fileData : null
     ]);
   }
 }
+
+const documents = {
+  ensureReady: ensureFileDataColumn,
+  async getData(applicationId, docKey) {
+    await ensureFileDataColumn();
+    const row = await queryOne(
+      'SELECT fileData FROM documents WHERE applicationId = ? AND docKey = ? LIMIT 1',
+      [applicationId, docKey]
+    );
+    return row && row.fileData ? Buffer.from(row.fileData) : null;
+  }
+};
 
 const APPLICATION_COLUMNS = new Set(['id', 'code']);
 
 const applications = {
   async all() {
-    const docRows = await query('SELECT * FROM documents');
+    const docRows = await query(`SELECT ${DOC_META_COLS} FROM documents`);
     const docsByApp = {};
     for (const d of docRows) {
       (docsByApp[d.applicationId] = docsByApp[d.applicationId] || []).push(d);
@@ -193,7 +222,7 @@ const applications = {
     if (!APPLICATION_COLUMNS.has(column)) throw new Error('Invalid lookup column');
     const row = await queryOne(`SELECT * FROM applications WHERE \`${column}\` = ? LIMIT 1`, [value]);
     if (!row) return undefined;
-    const docRows = await query('SELECT * FROM documents WHERE applicationId = ?', [row.id]);
+    const docRows = await query(`SELECT ${DOC_META_COLS} FROM documents WHERE applicationId = ?`, [row.id]);
     return applicationFromRow(row, docRows);
   },
   get: (id) => applications.getBy('id', id),
@@ -203,7 +232,7 @@ const applications = {
     if (!appRows.length) return [];
     const ids = appRows.map(r => r.id);
     const placeholders = ids.map(() => '?').join(',');
-    const docRows = await query(`SELECT * FROM documents WHERE applicationId IN (${placeholders})`, ids);
+    const docRows = await query(`SELECT ${DOC_META_COLS} FROM documents WHERE applicationId IN (${placeholders})`, ids);
     const docsByApp = {};
     for (const d of docRows) {
       (docsByApp[d.applicationId] = docsByApp[d.applicationId] || []).push(d);
@@ -321,6 +350,7 @@ module.exports = {
   users,
   scholarships,
   applications,
+  documents,
   sessions,
   resets,
   audit,

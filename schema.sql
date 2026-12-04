@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `file` VARCHAR(255) NULL DEFAULT NULL,
   `rejections` INT NOT NULL DEFAULT 0,
   `sha256` CHAR(64) NULL DEFAULT NULL,
+  `fileData` LONGBLOB NULL DEFAULT NULL,
   PRIMARY KEY (`applicationId`, `docKey`),
   KEY `idx_documents_sha256` (`sha256`),
   CONSTRAINT `fk_documents_application` FOREIGN KEY (`applicationId`) REFERENCES `applications` (`id`) ON DELETE CASCADE
