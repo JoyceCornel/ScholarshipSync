@@ -8,9 +8,14 @@ const COURSES = [
 ];
 const YEARS = ['1st year', '2nd year', '3rd year', '4th year', '5th year'];
 const LOCATIONS = [
-  'Nationwide', 'Metro Manila', 'CAR', 'Ilocos Region', 'Cagayan Valley', 'Central Luzon',
-  'Calabarzon', 'MIMAROPA', 'Bicol', 'Western Visayas', 'Central Visayas', 'Eastern Visayas',
-  'Zamboanga Peninsula', 'Northern Mindanao', 'Davao Region', 'SOCCSKSARGEN', 'Caraga', 'BARMM'];
+  'Batangas Province (All)',
+  'Batangas City', 'Lipa City', 'Tanauan City', 'Santo Tomas City', 'Calaca City',
+  'Agoncillo', 'Alitagtag', 'Balayan', 'Balete', 'Bauan', 'Calatagan', 'Cuenca',
+  'Ibaan', 'Laurel', 'Lemery', 'Lian', 'Lobo', 'Mabini', 'Malvar', 'Mataasnakahoy',
+  'Nasugbu', 'Padre Garcia', 'Rosario', 'San Jose', 'San Juan', 'San Luis',
+  'San Nicolas', 'San Pascual', 'Santa Teresita', 'Taal', 'Talisay', 'Taysan',
+  'Tingloy', 'Tuy'
+];
 const SCHOOL_TYPES = ['Public', 'Private'];
 
 // Every document a student can upload, and its display name

@@ -12,7 +12,7 @@ const { hashPassword, checkPassword, hashOtp, verifyOtpHash, createLimiter } = r
 const { computeScore } = require('./scoring');
 const { buildAnalytics } = require('./analytics');
 const { fail, needText, needNumber, deadlineInfo, csvCell } = require('./utils');
-const { sendMail } = require('./mailer');
+const { sendMail, verifyMailer, isMailConfigured } = require('./mailer');
 
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -112,7 +112,7 @@ function flagsFor(a, ctx) {
 function adminView(a, ctx) {
   const s = ctx.sch.get(a.scholarshipId);
   const docs = Object.entries(a.docs).map(([key, d]) => ({
-    key, label: DOCS[key] || key, status: d.status, note: d.note || '', filename: d.filename, hasFile: !!d.file
+    key, label: DOCS[key] || key, status: d.status, note: d.note || '', filename: d.filename, hasFile: !!d.file, rejections: d.rejections || 0
   }));
   const same = ctx.apps.filter(x => x.scholarshipId === a.scholarshipId)
     .sort((p, q) => ctx.score(q) - ctx.score(p) || p.createdAt.localeCompare(q.createdAt));
@@ -319,24 +319,40 @@ app.post('/api/auth/logout', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Step 1 of student OTP password reset: send 6-digit code to Gmail via SMTP
+// Step 1 of student OTP password reset: send 6-digit code to student email via SMTP
 app.post('/api/auth/forgot', otpRequestLimiter, wrap(async (req, res) => {
   const email = needText((req.body || {}).email, 'E-mail', 1, 120).toLowerCase();
   if (!EMAIL_RE.test(email)) fail('Enter a valid e-mail address.');
 
   const user = await store.users.findByEmail(email);
-  if (user && user.role === 'student') {
+  if (!user || user.role !== 'student') {
+    if (!IS_PROD && !IS_TEST) {
+      console.log(`[auth/forgot] No student account found for "${email}" (found=${user ? user.role : 'none'}). No email sent.`);
+    }
+  } else {
     const otp = String(crypto.randomInt(100000, 1000000));
     await store.resets.createOrReplace(user.id, hashOtp(otp), Date.now() + OTP_TTL_MS);
-    await sendMail({
+    const safeName = String(user.name || 'Student').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const sent = await sendMail({
       to: user.email,
       subject: 'Scholarship Sync — Password Reset Verification Code',
-      text: `Hello ${user.name},\n\nYour 6-digit verification code is:\n\n${otp}\n\nThis code expires in 10 minutes. If you did not request a password reset, please ignore this email.`
+      text: `Hello ${user.name},\n\nYour 6-digit verification code is:\n\n${otp}\n\nThis code expires in 10 minutes. If you did not request a password reset, please ignore this email.`,
+      html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1e2649">
+        <h2 style="margin:0 0 12px;color:#1859a6">Scholarship Sync</h2>
+        <p>Hello ${safeName},</p>
+        <p>Use the 6-digit verification code below to reset your password:</p>
+        <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;background:#f0f5fc;border:1px solid #d4e2f4;border-radius:8px;padding:16px;margin:20px 0;color:#1e2649">${otp}</div>
+        <p style="font-size:13px;color:#5b677e">This code expires in 10 minutes. If you did not request a password reset, you can safely ignore this email.</p>
+      </div>`
     });
+    if (!sent && isMailConfigured()) {
+      await store.resets.deleteByUserId(user.id);
+      fail('We could not send the verification email right now. Please try again later or contact the scholarship office.', 503);
+    }
   }
 
   res.json({
-    message: 'If a student account exists for that Gmail address, a 6-digit verification code has been sent.'
+    message: 'If a student account exists for that email address, a 6-digit verification code has been sent.'
   });
 }));
 
@@ -414,7 +430,7 @@ app.get('/api/scholarships', needUser, wrap(async (req, res) => {
     if (needle && !`${s.name} ${s.sponsor} ${s.description}`.toLowerCase().includes(needle)) return false;
     if (course && s.courses.length && !s.courses.includes(course)) return false;
     if (year && s.years.length && !s.years.includes(year)) return false;
-    if (location && s.location !== location && s.location !== 'Nationwide') return false;
+    if (location && s.location !== location && s.location !== 'Batangas Province (All)') return false;
     if (deadline === 'closed' && !s.closed) return false;
     if (deadline === '30' && (s.closed || s.daysLeft > 30)) return false;
     if (deadline === '365' && (s.closed || s.daysLeft > 365)) return false;
@@ -628,9 +644,9 @@ app.get('/api/files/:id/:key', needUser, wrap(async (req, res) => {
   if (!a || (req.user.role !== 'admin' && a.userId !== req.user.id)) fail('File not found.', 404);
   const d = a.docs[req.params.key];
   if (!d || !d.file) fail('File not found.', 404);
-  const fullPath = path.join(UPLOAD_DIR, d.file);
+  const fullPath = path.resolve(UPLOAD_DIR, path.basename(d.file));
   if (!fs.existsSync(fullPath)) fail('File not found.', 404);
-  const ext = path.extname(d.file).slice(1);
+  const ext = path.extname(d.file).slice(1).toLowerCase();
   res.set({ 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Disposition': `inline; filename="${String(d.filename).replace(/"/g, '')}"` });
   res.sendFile(fullPath);
 }));
@@ -693,7 +709,37 @@ app.patch('/api/admin/applications/:id/docs/:key', needRole('admin'), wrap(async
   d.status = st; d.note = reason; bump(a);
   await store.applications.save(a);
   await audit(actorOf(req.user), 'document.' + st.toLowerCase(), `${a.code}/${req.params.key}`, reason);
-  res.json({ application: await viewOf(a.id) });
+
+  let emailSent = null;
+  if (st === 'Rejected') {
+    const s = await store.scholarships.get(a.scholarshipId);
+    const docLabel = DOCS[req.params.key] || req.params.key;
+    const schName = s ? s.name : 'your scholarship';
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    emailSent = await sendMail({
+      to: a.email,
+      subject: `Action Required (${a.code}): Please re-upload ${docLabel}`,
+      text: `Hello ${a.name},\n\nYour uploaded document "${docLabel}" for ${schName} (Application ${a.code}) requires re-submission for re-evaluation.\n\nReason from the scholarship office:\n${reason}\n\nHow to re-upload:\n1. Log in to Scholarship Sync.\n2. Go to "Track application" and select ${a.code}.\n3. Click "Re-upload" next to ${docLabel} and attach a clearer/valid JPG, PNG, or PDF copy.\n\nOnce re-uploaded, the scholarship office will re-evaluate your document.`,
+      html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1e2649">
+        <h2 style="margin:0 0 12px;color:#1859a6">Scholarship Sync — Document Re-evaluation Needed</h2>
+        <p>Hello ${escHtml(a.name)},</p>
+        <p>Your uploaded document <strong>${escHtml(docLabel)}</strong> for <strong>${escHtml(schName)}</strong> (Application <code>${escHtml(a.code)}</code>) was rejected and needs to be re-uploaded for re-evaluation.</p>
+        <div style="background:#fff5f5;border-left:4px solid #b4434e;padding:12px 16px;margin:16px 0;border-radius:4px">
+          <strong style="color:#b4434e">Reason from the scholarship office:</strong><br>
+          <span>${escHtml(reason)}</span>
+        </div>
+        <p><strong>How to re-upload:</strong></p>
+        <ol style="padding-left:20px;line-height:1.6">
+          <li>Log in to Scholarship Sync.</li>
+          <li>Open <strong>Track application</strong> and select <strong>${escHtml(a.code)}</strong>.</li>
+          <li>Click <strong>Re-upload</strong> next to <strong>${escHtml(docLabel)}</strong> and upload a valid JPG, PNG, or PDF file (up to 5 MB).</li>
+        </ol>
+        <p style="font-size:13px;color:#5b677e">Once submitted, your document status will return to Pending for admin re-evaluation.</p>
+      </div>`
+    });
+  }
+
+  res.json({ application: await viewOf(a.id), ...(emailSent !== null ? { emailSent } : {}) });
 }));
 
 app.patch('/api/admin/applications/:id/essay', needRole('admin'), wrap(async (req, res) => {
@@ -826,6 +872,7 @@ if (require.main === module) {
       await store.resets.purgeExpired();
       app.listen(PORT, () => {
         console.log(`Scholarship Sync running at http://localhost:${PORT}`);
+        verifyMailer();
       });
     } catch (err) {
       console.error('Failed to connect to MariaDB/MySQL:', err.message);

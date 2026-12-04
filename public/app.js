@@ -454,7 +454,7 @@ function updateSchoolMap(schoolName) {
     box.innerHTML = '<p class="muted small">Type your school name to see it on the map.</p>';
     return;
   }
-  const src = `https://www.google.com/maps?q=${encodeURIComponent(q + ', Philippines')}&output=embed`;
+  const src = `https://www.google.com/maps?q=${encodeURIComponent(q + ', Batangas, Philippines')}&output=embed`;
   box.innerHTML = `<iframe class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${esc(src)}" title="Google Maps preview for ${esc(q)}"></iframe>`;
 }
 
@@ -719,6 +719,11 @@ async function checkCode(code) {
       ? `<div class="track-actions"><button type="button" class="btn decline" data-action="withdraw" data-id="${esc(a.id)}" data-code="${esc(a.code)}">Withdraw application</button></div>`
       : '';
 
+    const rejectedCount = a.docs.filter(d => d.canReupload).length;
+    const reuploadBanner = rejectedCount > 0
+      ? `<p class="banner bad" style="margin:14px 0 0;text-align:left">Action needed: ${rejectedCount} document${rejectedCount === 1 ? ' needs' : 's need'} to be re-uploaded for re-evaluation. Click <strong>Re-upload</strong> below.</p>`
+      : '';
+
     $('#track-result').innerHTML = `<div class="hash">#</div>
       <h2>${esc(a.code)}</h2>
       <p class="muted">${esc(a.scholarship)} · submitted ${esc(fmtDate(a.submittedAt))}</p>
@@ -728,6 +733,7 @@ async function checkCode(code) {
         <li class="${decided ? 'done' : ''} ${a.status === 'Declined' ? 'declined' : ''}"><span>3</span>${decided ? esc(a.status) : 'Decision'}</li>
       </ol>
       <p>${esc(message)}</p>
+      ${reuploadBanner}
       ${a.decisionNote ? `<p class="note" style="margin-top:14px;text-align:left">Note from the scholarship office: ${esc(a.decisionNote)}</p>` : ''}<br>
       <div class="doc-area"><h3>Document review</h3>${docRows}
         ${a.mine ? '' : '<p class="muted small" style="margin-top:12px">You are viewing status only. Details are private to the applicant.</p>'}
@@ -771,10 +777,13 @@ async function loadDashboard() {
 }
 
 function renderDocRow(a, d, decided) {
+  const resubmittedTag = d.status === 'Pending' && d.rejections > 0
+    ? ' · <strong>Re-submitted for re-evaluation</strong>'
+    : '';
   return `<div class="review">
     <div>
       <strong>${esc(d.label)}</strong>
-      <small>${d.hasFile ? esc(d.filename) : 'No file uploaded'}${d.note ? ' · Reason: ' + esc(d.note) : ''}</small>
+      <small>${d.hasFile ? esc(d.filename) : 'No file uploaded'}${resubmittedTag}${d.note ? ' · Reason: ' + esc(d.note) : ''}</small>
     </div>
     ${pill(d.status)}
     <div class="actions">
@@ -888,8 +897,9 @@ $('#rows').addEventListener('click', async (e) => {
           placeholder: 'e.g. Scan is blurry or missing signature',
           required: true,
           onSubmit: async (note) => {
-            await api('PATCH', `/api/admin/applications/${id}/docs/${button.dataset.key}`, { status: 'Rejected', note });
+            const res = await api('PATCH', `/api/admin/applications/${id}/docs/${button.dataset.key}`, { status: 'Rejected', note });
             await loadDashboard();
+            toast(res.emailSent ? 'Document rejected and email sent to student.' : 'Document rejected (student can re-upload on Track page).');
           }
         });
         return;
@@ -1528,14 +1538,30 @@ async function loadAnalytics() {
     data: { labels: d.docs.map(x => x.label), datasets: [{ label: 'Rejections per 100 uploads', data: d.docs.map(x => x.rate ?? 0), backgroundColor: COLORS.red }] },
     options: { scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
   });
+  const activeComp = d.competition.filter(c => !c.closed || c.applications > 0).slice(0, 10);
+  const compList = activeComp.length ? activeComp : d.competition.slice(0, 8);
+  const shortLabel = (name) => (name.length > 26 ? name.slice(0, 25).trimEnd() + '…' : name);
   drawChart('compete', 'an-compete', {
     type: 'bar',
-    data: { labels: d.competition.map(c => c.name), datasets: [
-      { label: 'Slots', data: d.competition.map(c => c.slots ?? 0), backgroundColor: COLORS.gray },
-      { label: 'Applications now', data: d.competition.map(c => c.applications), backgroundColor: COLORS.teal },
-      { label: 'Projected by deadline', data: d.competition.map(c => c.projected), backgroundColor: COLORS.amber }
-    ] },
-    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    data: {
+      labels: compList.map(c => shortLabel(c.name)),
+      datasets: [
+        { label: 'Slots', data: compList.map(c => c.slots ?? 0), backgroundColor: COLORS.gray },
+        { label: 'Applications now', data: compList.map(c => c.applications), backgroundColor: COLORS.teal },
+        { label: 'Projected by deadline', data: compList.map(c => c.projected), backgroundColor: COLORS.amber }
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            title: (items) => (items.length && compList[items[0].dataIndex] ? compList[items[0].dataIndex].name : '')
+          }
+        }
+      }
+    }
   });
   if (!window.Chart) toast('Charts could not load. Run npm install, or check your internet connection.');
 

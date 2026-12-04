@@ -118,7 +118,7 @@ test('role-isolated login, signup, multipart application, review, and approval',
   const schRes = await call('POST', '/api/scholarships', {
     name: `Test Grant ${runId}`,
     sponsor: 'Test Sponsor',
-    location: 'Nationwide',
+    location: 'Batangas Province (All)',
     deadline: futureDate,
     slots: 2,
     description: 'Integration test scholarship',

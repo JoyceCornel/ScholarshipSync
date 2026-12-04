@@ -2,13 +2,25 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const mysql = require('mysql2/promise');
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const defaultDataDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'scholarship-sync')
+  : path.join(__dirname, 'data');
+const DATA_DIR = path.resolve(process.env.DATA_DIR || defaultDataDir);
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const useSsl = String(process.env.DB_SSL || '').toLowerCase() === 'true';
+const sslConfig = useSsl
+  ? {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: String(process.env.DB_SSL_REJECT_UNAUTHORIZED || '').toLowerCase() !== 'false'
+    }
+  : undefined;
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || '127.0.0.1',
@@ -19,7 +31,8 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: Number(process.env.DB_POOL_SIZE) || 10,
   queueLimit: 0,
-  charset: 'utf8mb4'
+  charset: 'utf8mb4',
+  ...(sslConfig ? { ssl: sslConfig } : {})
 });
 
 const txStorage = new AsyncLocalStorage();

@@ -17,9 +17,9 @@
     <div class="brand"><img src="/assets/logo.png" alt="">Scholarship Sync</div>
     <div class="auth-copy">
       <div class="rule"></div>
-      <p class="tag">SCIENCE &amp; TECHNOLOGY SCHOLARSHIP PORTAL</p>
-      <h1>See your progress.<br>Own your future.</h1>
-      <p>A DOST-SEI inspired path from S&amp;T scholarship discovery to application, verification, and award tracking.</p>
+      <p class="tag">BATANGAS PROVINCE</p>
+      <h1>Scholarship Portal</h1>
+      <p>Browse Batangas LGU, provincial, government, and foundation scholarships, submit your requirements, and track your application status.</p>
     </div>
     <hr>
   </aside>
@@ -104,14 +104,13 @@
   <main class="page" data-view="scholarships" hidden>
     <div class="page-head">
       <p class="crumb">Student workspace&ensp;/&ensp;Scholarships</p>
-      <h1>Find your next opportunity</h1>
-      <p>Explore available scholarships and review what you need before applying.</p>
+      <h1>Available scholarships</h1>
     </div>
     <div class="filters">
-      <input class="input" id="f-search" type="search" placeholder="Search scholarships" aria-label="Search scholarships">
+      <input class="input" id="f-search" type="search" placeholder="Search Batangas scholarships" aria-label="Search scholarships">
       <select class="input" id="f-course" aria-label="Courses" data-options="courses" data-placeholder="Courses"></select>
       <select class="input" id="f-year" aria-label="Year level" data-options="years" data-placeholder="Year level"></select>
-      <select class="input" id="f-location" aria-label="Location" data-options="locations" data-placeholder="Location"></select>
+      <select class="input" id="f-location" aria-label="Batangas City / Municipality" data-options="locations" data-placeholder="Batangas City / Municipality"></select>
       <select class="input" id="f-deadline" aria-label="Deadline">
         <option value="">Deadline</option>
         <option value="30">Next 30 days</option>
@@ -222,7 +221,6 @@
     <div class="page-head">
       <p class="crumb">Student workspace&ensp;/&ensp;Track application</p>
       <h1>Track my application</h1>
-      <p>Keep up with your application status and document review in one place.</p>
     </div>
     <div class="track">
       <section class="card">
@@ -243,10 +241,6 @@
       </section>
       <section class="card progress" id="track-result" aria-live="polite"></section>
     </div>
-    <div class="glass">
-      <h3>A clear view of every step</h3>
-      <p>Submitted → Under review → Decision. Check your code to see which stage your application has reached.</p>
-    </div>
   </main>
 
 
@@ -255,7 +249,6 @@
     <div class="page-head">
       <p class="crumb">Overview</p>
       <h1>Admin dashboard</h1>
-      <p>Review applications, verify documents, and manage decisions.</p>
     </div>
     <div class="stats" id="stats"></div>
     <section class="card table-card">
@@ -287,7 +280,6 @@
     <div class="page-head">
       <p class="crumb">Configuration</p>
       <h1>Scholarship setup</h1>
-      <p>Each scholarship has its own required documents and its own scoring.</p>
     </div>
     <div class="card picker">
       <label for="s-pick">Scholarship</label>
@@ -304,7 +296,7 @@
           <div class="field"><label for="s-name">Name</label><input class="input" id="s-name" name="name" placeholder="Enter scholarship name"></div>
           <div class="field"><label for="s-sponsor">Sponsor</label><input class="input" id="s-sponsor" name="sponsor" placeholder="Enter sponsor"></div>
           <div class="grid-2">
-            <div class="field"><label for="s-location">Location available</label><select class="input" id="s-location" name="location" data-options="locations" data-placeholder="Select location"></select></div>
+            <div class="field"><label for="s-location">Batangas City / Municipality</label><select class="input" id="s-location" name="location" data-options="locations" data-placeholder="Select Batangas location"></select></div>
             <div class="field"><label for="s-deadline">Deadline</label><input class="input" id="s-deadline" name="deadline" type="date"></div>
             <label class="field">
   <span class="label">Slots</span>
@@ -327,15 +319,10 @@
                 <tbody id="s-criteria"></tbody></table>
             </div>
           </section>
-          <div class="glass">
-            <h3>Make requirements clear from the start</h3>
-            <p class="small">Choose the documents students need to provide, then enable the criteria you want to use to evaluate applications.</p>
-          </div>
         </div>
       </div>
       <p class="banner bad" id="s-error" role="alert" style="margin:18px 0 0" hidden></p>
-      <div class="submit-row" style="margin-top:20px">
-        <p>Review scholarship details and scoring before adding.</p>
+      <div class="submit-row" style="margin-top:20px;justify-content:flex-end">
         <button class="btn btn-primary" id="s-submit">Add scholarship</button>
       </div>
     </form>
@@ -345,26 +332,25 @@
   <!-- Admin: business analytics -->
   <main class="page narrow" data-view="analytics" hidden>
     <div class="page-head">
-      <p class="crumb">Business analytics</p>
+      <p class="crumb">Analytics</p>
       <h1>Analytics dashboard</h1>
-      <p>Descriptive, diagnostic, predictive and prescriptive insights from the scholarship data.</p>
     </div>
     <div class="stats" id="an-kpis"></div>
     <section class="glass" id="an-insights"></section>
     <div class="chart-grid">
-      <section class="card chart-card"><h3>Applications over the last 30 days</h3><p class="muted small">Descriptive: new applications per day and the running total.</p><div class="chart-box"><canvas id="an-timeline"></canvas></div></section>
-      <section class="card chart-card"><h3>Application status</h3><p class="muted small">Descriptive: where applications are in the process.</p><div class="chart-box"><canvas id="an-status"></canvas></div></section>
-      <section class="card chart-card"><h3>Approval rate by course</h3><p class="muted small">Diagnostic: which groups are approved more often. Number in brackets is applications.</p><div class="chart-box"><canvas id="an-course"></canvas></div></section>
-      <section class="card chart-card"><h3>Score distribution</h3><p class="muted small">Descriptive: how many applications fall in each score range.</p><div class="chart-box"><canvas id="an-scores"></canvas></div></section>
-      <section class="card chart-card"><h3>Document rejections</h3><p class="muted small">Diagnostic: which documents are rejected most often (per 100 uploads).</p><div class="chart-box"><canvas id="an-docs"></canvas></div></section>
-      <section class="card chart-card"><h3>Slots, applications and projection</h3><p class="muted small">Predictive: projected applications at each deadline, from a linear-regression trend of the last 28 days.</p><div class="chart-box"><canvas id="an-compete"></canvas></div></section>
+      <section class="card chart-card"><h3>Applications over the last 30 days</h3><p class="muted small">New applications per day and running total.</p><div class="chart-box"><canvas id="an-timeline"></canvas></div></section>
+      <section class="card chart-card"><h3>Application status</h3><p class="muted small">Breakdown by current review stage.</p><div class="chart-box"><canvas id="an-status"></canvas></div></section>
+      <section class="card chart-card"><h3>Approval rate by course</h3><p class="muted small">Number in brackets shows total applications.</p><div class="chart-box"><canvas id="an-course"></canvas></div></section>
+      <section class="card chart-card"><h3>Score distribution</h3><p class="muted small">Number of applications in each score range.</p><div class="chart-box"><canvas id="an-scores"></canvas></div></section>
+      <section class="card chart-card"><h3>Document rejections</h3><p class="muted small">Rejections per 100 uploads by document type.</p><div class="chart-box"><canvas id="an-docs"></canvas></div></section>
+      <section class="card chart-card"><h3>Slots vs. applications</h3><p class="muted small">Open scholarships: available slots, current applications, and estimated total by deadline.</p><div class="chart-box"><canvas id="an-compete"></canvas></div></section>
     </div>
     <section class="card table-card analytics-table">
-      <div class="table-head"><h2>Competition and projection</h2><p class="muted small">Applicants per slot, and applications expected by the deadline if the recent trend continues.</p></div>
+      <div class="table-head"><h2>Competition and projection</h2><p class="muted small">Applicants per slot and estimated applications by deadline.</p></div>
       <div class="table-scroll"><table><thead><tr><th>Scholarship</th><th>Slots</th><th>Applications</th><th>Approved</th><th>Slots left</th><th>Competition</th><th>Closes in</th><th>Projected total</th></tr></thead><tbody id="an-competition"></tbody></table></div>
     </section>
     <section class="card table-card analytics-table">
-      <div class="table-head"><h2>Recommended awardees</h2><p class="muted small">Prescriptive: the highest-scoring applicants for each scholarship, one per slot. Ties go to the earlier submission. The admin still makes the final decision.</p></div>
+      <div class="table-head"><h2>Recommended awardees</h2><p class="muted small">Top-scoring applicants per scholarship based on verified documents.</p></div>
       <div id="an-shortlist" class="shortlist"></div>
     </section>
   </main>
@@ -373,21 +359,17 @@
   <!-- Admin: equity report -->
   <main class="page narrow" data-view="equity" hidden>
     <div class="page-head">
-      <p class="crumb">Insights &amp; fairness</p>
+      <p class="crumb">Reports</p>
       <h1>Equity report</h1>
-      <p>Understand approval rates across applicant groups.</p>
     </div>
     <div class="equity-top" id="equity-top"></div>
     <div class="equity">
       <div class="stack">
-        <section class="card"><h2>Applicant characteristics</h2><p class="section-title">Approval rate (number of applications)</p><div id="eq-traits"></div></section>
-        <div class="glass"><h2>Read the numbers in context</h2>
-          <p>Each bar shows the approval rate within that group. The number in parentheses is its application count.</p>
-          <p>Small groups can produce large percentage changes. A group with 0 applications has no observations.</p></div>
+        <section class="card"><h2>Applicant characteristics</h2><p class="section-title">Approval rate (applications)</p><div id="eq-traits"></div></section>
+        <section class="card"><h2>School type</h2><p class="section-title">Approval rate (applications)</p><div id="eq-school"></div></section>
       </div>
       <div class="stack">
         <section class="card"><h2>Household income</h2><p class="section-title">Monthly income · Approval rate (applications)</p><div id="eq-income"></div></section>
-        <section class="card"><h2>School type</h2><p class="section-title">Approval rate (number of applications)</p><div id="eq-school"></div></section>
       </div>
     </div>
     <div class="card" style="margin-top:16px">
@@ -400,15 +382,13 @@
   <!-- Admin: audit log -->
   <main class="page narrow" data-view="audit" hidden>
     <div class="page-head">
-      <p class="crumb">Security &amp; compliance</p>
+      <p class="crumb">Activity</p>
       <h1>Audit log</h1>
-      <p>Tamper-evident hash-chained record of account, application, document, and decision events.</p>
     </div>
     <p class="banner" id="audit-chain" role="status"></p>
     <section class="card table-card">
       <div class="table-head">
         <h2>Activity trail</h2>
-        <p class="muted small">Each entry stores a cryptographic SHA-256 hash linking back to the previous entry.</p>
       </div>
       <div class="table-scroll">
         <table>
@@ -430,7 +410,6 @@
   <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="faq-title">
     <div class="drawer-head"><h2 id="faq-title">Frequently asked questions</h2>
       <button type="button" class="btn btn-outline" data-action="close-faq">Close</button></div>
-    <p>Quick answers about applying, scoring and tracking.</p>
     <div class="faq-list">
       <article><h3>Who can apply?</h3><p>Filipino citizens who are enrolled in, or about to start, a course and year level listed on the scholarship page. You can't apply if you already have an approved scholarship here.</p></article>
       <article><h3>How do I apply?</h3><p>Open Scholarships, pick one, and select Apply now. Fill in the form, upload the required documents and submit. You get a reference number such as SCH-2026-0001. Keep it, because you need it to track your application.</p></article>
