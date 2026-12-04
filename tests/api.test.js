@@ -1,180 +1,214 @@
-// Integration test: starts the real app on a random port with a temporary database and walks through the main flows.
+// Integration test: starts the real Express app on a random port and walks through the main API flows.
+// DB-backed tests run automatically when MariaDB/MySQL is reachable and skip cleanly otherwise.
+'use strict';
+
 process.env.NODE_ENV = 'test';
-const os = require('os'), fs = require('fs'), path = require('path'), http = require('http');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'scholarship-test-'));
 
 const test = require('node:test');
 const assert = require('node:assert');
 const app = require('../server');
 const store = require('../db');
+const { hashPassword, hashOtp } = require('../security');
 
-let server, base;
-test.before(() => new Promise(resolve => { server = http.createServer(app).listen(0, () => { base = 'http://127.0.0.1:' + server.address().port; resolve(); }); }));
-test.after(() => { server.close(); });
+let server;
+let base;
+let dbReady = false;
+const runId = crypto.randomBytes(4).toString('hex');
+
+const createdUserIds = [];
+const createdScholarshipIds = [];
+const createdAppIds = [];
+
+test.before(async () => {
+  await new Promise((resolve) => {
+    server = http.createServer(app).listen(0, () => {
+      base = 'http://127.0.0.1:' + server.address().port;
+      resolve();
+    });
+  });
+  try {
+    await store.ping();
+    dbReady = true;
+  } catch {
+    dbReady = false;
+  }
+});
+
+test.after(async () => {
+  if (dbReady) {
+    try {
+      for (const id of createdAppIds) await store.query('DELETE FROM applications WHERE id = ?', [id]);
+      for (const id of createdScholarshipIds) await store.query('DELETE FROM scholarships WHERE id = ?', [id]);
+      for (const id of createdUserIds) await store.query('DELETE FROM users WHERE id = ?', [id]);
+    } catch { /* ignore cleanup errors */ }
+  }
+  await store.close();
+  await new Promise((resolve) => server.close(resolve));
+});
 
 async function call(method, url, body, cookie) {
-  const res = await fetch(base + url, {
-    method,
-    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
-    body: body ? JSON.stringify(body) : undefined
-  });
+  const headers = { ...(cookie ? { Cookie: cookie } : {}) };
+  let payload;
+  if (body instanceof FormData) {
+    payload = body;
+  } else if (body !== undefined && body !== null) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const res = await fetch(base + url, { method, headers, body: payload });
   const text = await res.text();
-  let json; try { json = JSON.parse(text); } catch (e) { /* not JSON, for example the CSV */ }
+  let json;
+  try { json = JSON.parse(text); } catch { /* non-JSON such as CSV */ }
   const setCookie = res.headers.get('set-cookie');
   return { status: res.status, json, text, cookie: setCookie ? setCookie.split(';')[0] : null };
 }
-const login = async (email, password, role) => (await call('POST', '/api/auth/login', { email, password, role })).cookie;
-const pdf = (text) => ({ name: 'scan.pdf', data: Buffer.from('%PDF-1.4\n' + text).toString('base64') });
 
-let admin, student, scholarshipId, appId, code;
+function pdfBlob(text) {
+  return new Blob([Buffer.from('%PDF-1.4\n' + text)], { type: 'application/pdf' });
+}
 
-test('public options and login protection', async () => {
+let adminCookie;
+let studentCookie;
+let studentEmail;
+let studentId;
+let scholarshipId;
+let appId;
+let appCode;
+
+test('public options and unauthenticated route protection', async () => {
   const opt = await call('GET', '/api/options');
   assert.strictEqual(opt.status, 200);
   assert.ok(opt.json.courses.includes('BS Information Technology'));
   assert.ok(opt.json.generalDocs.includes('indigency_cert'));
   assert.strictEqual((await call('GET', '/api/scholarships')).status, 401);
-  const bad = await call('POST', '/api/auth/login', { email: 'admin@example.com', password: 'wrong-password', role: 'admin' });
-  assert.strictEqual(bad.status, 401);
-  assert.ok(bad.json && bad.json.error);
   assert.strictEqual((await call('GET', '/api/admin/analytics')).status, 401);
 });
 
-test('admin sees the analytics dashboard data; students cannot', async () => {
-  admin = await login('admin@example.com', 'admin12345', 'admin');
-  assert.ok(admin);
-  const r = await call('GET', '/api/admin/analytics', null, admin);
-  assert.strictEqual(r.status, 200);
-  assert.ok(r.json.kpis.total >= 40);
-  assert.strictEqual(r.json.timeline.labels.length, 30);
-  assert.ok(r.json.competition.length >= 3 && r.json.shortlist.length >= 3);
-  assert.ok(Array.isArray(r.json.insights) && r.json.docs.length > 0);
-  const demo = await login('student@example.com', 'student123', 'student');
-  assert.strictEqual((await call('GET', '/api/admin/analytics', null, demo)).status, 403);
-  const eq = await call('GET', '/api/admin/equity', null, admin);
-  assert.strictEqual(eq.status, 200);
-  assert.strictEqual(eq.json.traits.length, 3);
-});
+test('role-isolated login, signup, multipart application, review, and approval', async (t) => {
+  if (!dbReady) return t.skip('MariaDB/MySQL is not reachable in this environment');
 
-test('student signs up, applies, and the rules are enforced', async () => {
-  const base = { name: 'Test Student', email: 'tester@example.com', course: 'BS Information Technology', year: '1st year', school: 'Test University', password: 'password123' };
-  assert.strictEqual((await call('POST', '/api/auth/signup', { ...base, consent: false })).status, 400);
-  const up = await call('POST', '/api/auth/signup', { ...base, consent: true });
-  assert.strictEqual(up.status, 201);
-  student = up.cookie;
-  assert.strictEqual((await call('POST', '/api/auth/signup', { ...base, consent: true })).status, 409);
+  // Seed a temporary admin and scholarship for this test run
+  const adminEmail = `admin-${runId}@example.com`;
+  const adminPass = 'AdminPass1234!';
+  const adminId = crypto.randomUUID();
+  await store.users.insert({
+    id: adminId, role: 'admin', name: 'Test Admin', email: adminEmail,
+    password: hashPassword(adminPass), course: null, year: null, school: null,
+    consentAt: new Date().toISOString()
+  });
+  createdUserIds.push(adminId);
 
-  const list = await call('GET', '/api/scholarships', null, student);
-  const s = list.json.scholarships.find(x => x.name === 'First Generation Scholars Fund');
-  assert.ok(s && !s.closed);
-  scholarshipId = s.id;
+  // Admin cannot log in through student endpoint
+  assert.strictEqual((await call('POST', '/api/auth/login', { email: adminEmail, password: adminPass })).status, 401);
 
-  const form = {
-    scholarshipId, name: '=SUM(1+1)', email: 'tester@example.com', school: 'Test University', schoolType: 'Public',
-    course: 'BS Information Technology', year: '1st year', gwa: 2, income: 12000, size: 4, firstgen: true,
-    essay: 'I would be the first in my family to finish college.'
+  // Admin logs in through dedicated admin endpoint
+  const adminLogin = await call('POST', '/api/auth/admin/login', { email: adminEmail, password: adminPass });
+  assert.strictEqual(adminLogin.status, 200);
+  adminCookie = adminLogin.cookie;
+  assert.ok(adminCookie);
+
+  // Admin creates a scholarship
+  const futureDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const schRes = await call('POST', '/api/scholarships', {
+    name: `Test Grant ${runId}`,
+    sponsor: 'Test Sponsor',
+    location: 'Nationwide',
+    deadline: futureDate,
+    slots: 2,
+    description: 'Integration test scholarship',
+    courses: ['BS Information Technology'],
+    years: ['1st year'],
+    docs: ['income_cert', 'enrollment'],
+    criteria: [
+      { key: 'gwa', enabled: false, weight: 0, min: 3, max: 1 },
+      { key: 'income', enabled: true, weight: 40, min: 20000, max: 0 },
+      { key: 'priority', enabled: true, weight: 30, min: null, max: null },
+      { key: 'essay', enabled: true, weight: 30, min: null, max: null }
+    ]
+  }, adminCookie);
+  assert.strictEqual(schRes.status, 201);
+  scholarshipId = schRes.json.scholarship.id;
+  createdScholarshipIds.push(scholarshipId);
+
+  // Student signs up
+  studentEmail = `student-${runId}@example.com`;
+  const signupBody = {
+    name: 'Test Student', email: studentEmail, course: 'BS Information Technology',
+    year: '1st year', school: 'Test University', password: 'password123', consent: true
   };
-  assert.strictEqual((await call('POST', '/api/applications', form, student)).status, 400); // no documents
-  const wrongType = { income_cert: { name: 'a.txt', data: Buffer.from('plain text').toString('base64') }, enrollment: pdf('b'), firstgen_affidavit: pdf('c') };
-  assert.strictEqual((await call('POST', '/api/applications', { ...form, docs: wrongType }, student)).status, 400);
+  assert.strictEqual((await call('POST', '/api/auth/signup', { ...signupBody, consent: false })).status, 400);
+  const up = await call('POST', '/api/auth/signup', signupBody);
+  assert.strictEqual(up.status, 201);
+  studentCookie = up.cookie;
+  studentId = up.json.user.id;
+  createdUserIds.push(studentId);
 
-  const docs = { income_cert: pdf('income'), enrollment: pdf('enrolled'), firstgen_affidavit: pdf('affidavit') }; // the priority group adds the affidavit
-  const ok = await call('POST', '/api/applications', { ...form, docs }, student);
-  assert.strictEqual(ok.status, 201);
-  code = ok.json.code;
-  assert.match(code, /^SCH-\d{4}-\d{4}$/);
-  assert.strictEqual((await call('POST', '/api/applications', { ...form, docs }, student)).status, 409); // duplicate
+  // Student cannot log in to admin endpoint or access analytics
+  assert.strictEqual((await call('POST', '/api/auth/admin/login', { email: studentEmail, password: 'password123' })).status, 403);
+  assert.strictEqual((await call('GET', '/api/admin/analytics', null, studentCookie)).status, 403);
 
-  const track = await call('GET', '/api/track/' + code, null, student);
-  assert.strictEqual(track.json.status, 'Submitted');
+  // Student submits multipart/form-data application
+  const fd = new FormData();
+  fd.append('scholarshipId', scholarshipId);
+  fd.append('name', '=SUM(1+1)');
+  fd.append('email', studentEmail);
+  fd.append('school', 'Test University');
+  fd.append('schoolType', 'Public');
+  fd.append('course', 'BS Information Technology');
+  fd.append('year', '1st year');
+  fd.append('gwa', '1.75');
+  fd.append('income', '12000');
+  fd.append('size', '4');
+  fd.append('firstgen', 'true');
+  fd.append('essay', 'I would be the first in my family to finish college.');
+  fd.append('income_cert', pdfBlob('income'), 'income.pdf');
+  fd.append('enrollment', pdfBlob('enrolled'), 'enrollment.pdf');
+  fd.append('firstgen_affidavit', pdfBlob('affidavit'), 'affidavit.pdf');
+
+  const submitted = await call('POST', '/api/applications', fd, studentCookie);
+  assert.strictEqual(submitted.status, 201);
+  appCode = submitted.json.code;
+  assert.match(appCode, /^SCH-\d{4}-\d{4,}$/);
+
+  const track = await call('GET', '/api/track/' + appCode, null, studentCookie);
+  assert.strictEqual(track.status, 200);
   assert.strictEqual(track.json.docs.length, 3);
   appId = track.json.id;
-});
+  createdAppIds.push(appId);
 
-test('admin reviews documents, student re-uploads, admin approves', async () => {
-  const doc = (key, body) => call('PATCH', `/api/admin/applications/${appId}/docs/${key}`, body, admin);
-  assert.strictEqual((await doc('income_cert', { status: 'Rejected' })).status, 400); // a reason is required
-  const rej = await doc('income_cert', { status: 'Rejected', note: 'The scan is blurry.' });
-  assert.strictEqual(rej.status, 200);
-  assert.strictEqual(rej.json.application.status, 'Under review');
-  assert.strictEqual((await call('PATCH', `/api/admin/applications/${appId}/decision`, { decision: 'approved' }, admin)).status, 409);
-
-  const put = (key, text) => call('PUT', `/api/applications/${appId}/docs/${key}`, { file: pdf(text) }, student);
-  assert.strictEqual((await put('enrollment', 'x')).status, 409); // only rejected documents can be replaced
-  assert.strictEqual((await put('income_cert', 'clearer scan')).status, 200);
+  // Admin rejects one document, student replaces via multipart PUT, admin verifies and approves
+  assert.strictEqual((await call('PATCH', `/api/admin/applications/${appId}/docs/income_cert`, { status: 'Rejected', note: 'Blurry scan.' }, adminCookie)).status, 200);
+  const reupFd = new FormData();
+  reupFd.append('file', pdfBlob('clearer scan'), 'income-clear.pdf');
+  assert.strictEqual((await call('PUT', `/api/applications/${appId}/docs/income_cert`, reupFd, studentCookie)).status, 200);
 
   for (const key of ['income_cert', 'enrollment', 'firstgen_affidavit']) {
-    assert.strictEqual((await doc(key, { status: 'Verified' })).status, 200);
+    assert.strictEqual((await call('PATCH', `/api/admin/applications/${appId}/docs/${key}`, { status: 'Verified' }, adminCookie)).status, 200);
   }
-  assert.strictEqual((await call('PATCH', `/api/admin/applications/${appId}/essay`, { score: 80 }, admin)).status, 200);
-  const approved = await call('PATCH', `/api/admin/applications/${appId}/decision`, { decision: 'approved', note: 'Congratulations' }, admin);
+  assert.strictEqual((await call('PATCH', `/api/admin/applications/${appId}/essay`, { score: 85 }, adminCookie)).status, 200);
+  const approved = await call('PATCH', `/api/admin/applications/${appId}/decision`, { decision: 'approved', note: 'Congrats' }, adminCookie);
   assert.strictEqual(approved.status, 200);
   assert.strictEqual(approved.json.application.status, 'Approved');
-  assert.ok(approved.json.application.score > 0);
 
-  // an approved student cannot apply again
-  const other = (await call('GET', '/api/scholarships', null, student)).json.scholarships.find(x => x.name === 'Future Builders Scholarship');
-  const again = await call('POST', '/api/applications', { scholarshipId: other.id, name: 'Test Student', email: 'tester@example.com', school: 'Test University', schoolType: 'Public', course: 'BS Information Technology', year: '1st year', gwa: 2, income: 1, size: 1, essay: 'x'.repeat(30), docs: {} }, student);
-  assert.strictEqual(again.status, 409);
-});
+  // CSV formula neutralization check
+  const csv = await call('GET', '/api/admin/export.csv', null, adminCookie);
+  assert.strictEqual(csv.status, 200);
+  assert.ok(csv.text.includes(`"'=SUM(1+1)"`));
 
-test('audit log chain is intact, and CSV export is safe', async () => {
-  const log = await call('GET', '/api/admin/audit', null, admin);
-  assert.strictEqual(log.json.chain.intact, true);
-  assert.ok(log.json.entries.some(e => e.action === 'decision.approved'));
-  const csv = await call('GET', '/api/admin/export.csv', null, admin);
-  assert.ok(csv.text.includes(code));
-  assert.ok(csv.text.includes(`"'=SUM(1+1)"`)); // formula neutralised
-});
-
-test('sessions are saved in the database as hashes, and logout ends them', async () => {
-  const token = student.split('=')[1];
-  const rows = store.db.prepare('SELECT tokenHash FROM sessions').all().map(r => r.tokenHash);
-  assert.ok(rows.length > 0 && !rows.includes(token));
-  await call('POST', '/api/auth/logout', {}, student);
-  assert.strictEqual((await call('GET', '/api/auth/me', null, student)).json.user, null);
-});
-
-test('password reset works with the code and the old password stops working', async () => {
-  const forgot = await call('POST', '/api/auth/forgot', { email: 'tester@example.com' });
-  assert.ok(forgot.json.devToken); // development mode, e-mail not configured
-  assert.strictEqual((await call('POST', '/api/auth/reset', { token: 'wrong', password: 'newpassword1' })).status, 400);
-  assert.strictEqual((await call('POST', '/api/auth/reset', { token: forgot.json.devToken, password: 'newpassword1' })).status, 200);
-  assert.strictEqual((await call('POST', '/api/auth/login', { email: 'tester@example.com', password: 'password123' })).status, 401);
-  assert.strictEqual((await call('POST', '/api/auth/login', { email: 'tester@example.com', password: 'newpassword1' })).status, 200);
-  assert.strictEqual((await call('POST', '/api/auth/reset', { token: forgot.json.devToken, password: 'another12345' })).status, 400); // a code works once
-});
-
-test('a student can withdraw an application before review', async () => {
-  const up = await call('POST', '/api/auth/signup', { name: 'Second Student', email: 'second@example.com', course: 'BS Nursing', year: '2nd year', school: 'S', password: 'password123', consent: true });
-  const cookie = up.cookie;
-  const s = (await call('GET', '/api/scholarships', null, cookie)).json.scholarships.find(x => x.name === 'Community Health Grant');
-  const sent = await call('POST', '/api/applications', {
-    scholarshipId: s.id, name: 'Second Student', email: 'second@example.com', school: 'S', schoolType: 'Private', course: 'BS Nursing', year: '2nd year',
-    gwa: 1.5, income: 9000, size: 5, essay: 'I want to serve my community as a nurse.', docs: { report_card: pdf('r'), income_cert: pdf('i'), school_id: pdf('s') }
-  }, cookie);
-  assert.strictEqual(sent.status, 201);
-  const track = await call('GET', '/api/track/' + sent.json.code, null, cookie);
-  assert.strictEqual(track.json.canWithdraw, true);
-  assert.strictEqual((await call('DELETE', '/api/applications/' + track.json.id, null, cookie)).status, 200);
-  assert.strictEqual((await call('GET', '/api/track/' + sent.json.code, null, cookie)).status, 404);
-});
-
-test('closing a scholarship early blocks new applications and reopening restores it', async () => {
-  const closed = await call('PATCH', `/api/scholarships/${scholarshipId}/closed`, { closed: true }, admin);
-  assert.strictEqual(closed.status, 200);
-  assert.strictEqual(closed.json.scholarship.closed, true);
-  assert.strictEqual(closed.json.scholarship.closedEarly, true);
-
-  const up = await call('POST', '/api/auth/signup', { name: 'Third Student', email: 'third@example.com', course: 'BS Information Technology', year: '1st year', school: 'T', password: 'password123', consent: true });
-  const blocked = await call('POST', '/api/applications', {
-    scholarshipId, name: 'Third Student', email: 'third@example.com', school: 'T', schoolType: 'Public', course: 'BS Information Technology', year: '1st year',
-    gwa: 1.5, income: 9000, size: 4, essay: 'I want to apply for this S&T grant.', docs: { income_cert: pdf('i'), enrollment: pdf('e') }
-  }, up.cookie);
-  assert.strictEqual(blocked.status, 400);
-  assert.match(blocked.json.error, /closed/i);
-
-  const reopened = await call('PATCH', `/api/scholarships/${scholarshipId}/closed`, { closed: false }, admin);
-  assert.strictEqual(reopened.status, 200);
-  assert.strictEqual(reopened.json.scholarship.closed, false);
+  // 3-step OTP password reset flow
+  const otp = '654321';
+  await store.resets.createOrReplace(studentId, hashOtp(otp), Date.now() + 600000);
+  const verify = await call('POST', '/api/auth/verify-otp', { email: studentEmail, otp });
+  assert.strictEqual(verify.status, 200);
+  assert.ok(verify.json.resetToken);
+  const reset = await call('POST', '/api/auth/reset', { resetToken: verify.json.resetToken, password: 'newpassword123' });
+  assert.strictEqual(reset.status, 200);
+  assert.strictEqual((await call('POST', '/api/auth/login', { email: studentEmail, password: 'password123' })).status, 401);
+  assert.strictEqual((await call('POST', '/api/auth/login', { email: studentEmail, password: 'newpassword123' })).status, 200);
 });

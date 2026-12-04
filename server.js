@@ -586,6 +586,7 @@ app.get('/api/track/:code', needRole('student'), wrap(async (req, res) => {
     canWithdraw: mine && a.status === 'Submitted',
     docs: Object.entries(a.docs).map(([k, d]) => ({
       key: k, label: DOCS[k] || k, status: d.status, note: mine ? d.note || '' : '',
+      filename: mine ? d.filename || '' : '',
       hasFile: mine && !!d.file, canReupload: mine && !decided && d.status === 'Rejected'
     }))
   });

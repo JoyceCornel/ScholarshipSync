@@ -7,7 +7,7 @@
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --watch --env-file-if-exists=.env server.js",
     "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
-    "test": "node --test"
+    "test": "node --env-file-if-exists=.env --test"
   },
   "engines": {
     "node": ">=20.6"

@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment secrets (keep .env.EXAMPLE tracked)
+.env
+.env.*
+!.env.EXAMPLE
+
+# Runtime data, uploaded student files, audit logs, and legacy local databases
+data/
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

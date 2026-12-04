@@ -1,4 +1,4 @@
-// analytics.js - Business Analytics for the scholarship data (reads from the SQLite database).
+// analytics.js - Business Analytics for the scholarship data (MariaDB / MySQL).
 // It covers the four levels of analytics:
 //   Descriptive  - what happened?        (KPIs, charts, trends)
 //   Diagnostic   - why / where?          (rejection rates by document, approval rates by course and income)
